@@ -13072,6 +13072,7 @@ window.gLoadClubCalendar = async function() {
           <td>${t.time}</td>
           <td>${t.location}</td>
           <td class="action-btns">
+            <button class="btn btn-ghost btn-sm" title="Instagram paylaşım kartı" onclick='window.trShareCard&&window.trShareCard(${JSON.stringify(t).replace(/'/g, "&apos;")})'>📲</button>
             <button class="btn btn-ghost btn-sm" onclick='window.gOpenClubEventForm(${JSON.stringify(t).replace(/'/g, "&apos;")})'>✏️</button>
             <button class="btn btn-red btn-sm" onclick="window.gDeleteClubTraining('${t.id}')">🗑</button>
           </td>
@@ -13122,6 +13123,7 @@ window.gSaveClubEvent = async function() {
       data.createdAt = fb.serverTimestamp();
       await fb.addDoc(fb.collection(fb.db, 'club_trainings'), data);
       window.notifyAdmin&&window.notifyAdmin('ga_calendar','Kulüp takvimi: '+(data.title||''),(data.clubName||'Grup admin')+' takvime ekleme yaptı ('+(data.date||'')+').','');
+      if(window.trShareCard)setTimeout(()=>window.trShareCard(Object.assign({},data,{createdAt:null,updatedAt:null}),true),400);
     }
     toast('Takvim güncellendi ✓','ok');
     document.getElementById('g-cal-form-wrap').style.display = 'none';
@@ -18261,7 +18263,7 @@ window.helpReply=async function(id){
   var AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   function dParts(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return null;var d=new Date(+m[1],+m[2]-1,+m[3]);return {g:d.getDate(),ay:AY[d.getMonth()],yil:m[1],gun:GUN[d.getDay()]};}
   function distTxt(e){var ds=(e.distances||[]).filter(Boolean);if(ds.length)return ds.join(' · ');var d=String(e.dist||'').trim();if(!d)return '';return /^\d+([.,]\d+)?$/.test(d)?d.replace('.',',')+' km':d;}
-  function evUrl(e){return 'https://www.runclubturkiye.com/etkinlik/'+encodeURIComponent(e.slug||e.id||'');}
+  function evUrl(e){if(e._url)return e._url;return 'https://www.runclubturkiye.com/etkinlik/'+encodeURIComponent(e.slug||e.id||'');}
   function slugFile(t){return String(t||'etkinlik').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,function(c){return{'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[c];}).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
 
   async function draw(cv,e,o){
@@ -18288,7 +18290,7 @@ window.helpReply=async function(id){
     var nx=cxl+cs+34,nw=W-X-nx,cn=String(e.clubName||'Kulüp');
     var nfs=story?66:56,nl;while(true){ctx.font='900 '+nfs+'px Archivo, sans-serif';nl=K.wrap(ctx,cn,nw,2);if(nl.every(function(l){return ctx.measureText(l).width<=nw;})||nfs<=34)break;nfs-=4;}
     var nh=nl.length*nfs*1.02,ny=cy0+cs/2-nh/2+nfs*0.82;
-    ctx.font='800 26px Inter, sans-serif';K.sp(ctx,'5px');ctx.fillStyle=th==='orange'?'#121010':OR;ctx.fillText('KULÜP ETKİNLİĞİ',nx,ny-nfs*0.92);K.sp(ctx,'0px');
+    ctx.font='800 26px Inter, sans-serif';K.sp(ctx,'5px');ctx.fillStyle=th==='orange'?'#121010':OR;ctx.fillText(e.kind==='training'?'KULÜP ANTRENMANI':'KULÜP ETKİNLİĞİ',nx,ny-nfs*0.92);K.sp(ctx,'0px');
     ctx.font='900 '+nfs+'px Archivo, sans-serif';ctx.fillStyle='#fff';nl.forEach(function(l,i){ctx.fillText(l,nx,ny+i*nfs*1.02);});
     // kategori rozeti
     y=cy0+cs+(story?70:44);
@@ -18309,9 +18311,16 @@ window.helpReply=async function(id){
       by=bty+(story?74:62);
     }else if(e.city){ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText(e.city,X,by);}
     // istatistikler
-    var st=[];var dt=distTxt(e);if(dt)st.push(['MESAFE',dt]);
-    if(e.pace&&e.pace.length){var pc=e.pace.filter(Boolean);var pv=pc.length>1?(String(pc[0]).split(/[–-]/)[0].trim()+'–'+String(pc[pc.length-1]).split(/[–-]/).pop().trim()):String(pc[0]);st.push(['PACE',pv]);}
-    st.push(['ÜCRET',e.fee?String(e.fee):'Ücretsiz']);
+    var st=[];var trNote='';
+    if(e.kind==='training'){
+      if(e.time)st.push(['SAAT',String(e.time)]);
+      var dtt=distTxt(e);if(dtt)st.push(['MESAFE',dtt]);
+      var pn=String(e.pace||'').trim();if(pn&&pn.length<=16)st.push(['PACE',pn]);else if(pn)trNote=pn;
+      if(st.length<3)st.push(['KATILIM','Ücretsiz']);
+    }
+    var dt=e.kind==='training'?'':distTxt(e);if(dt)st.push(['MESAFE',dt]);
+    if(e.kind!=='training'&&e.pace&&e.pace.length&&Array.isArray(e.pace)){var pc=e.pace.filter(Boolean);var pv=pc.length>1?(String(pc[0]).split(/[–-]/)[0].trim()+'–'+String(pc[pc.length-1]).split(/[–-]/).pop().trim()):String(pc[0]);st.push(['PACE',pv]);}
+    if(e.kind!=='training')st.push(['ÜCRET',e.fee?String(e.fee):'Ücretsiz']);
     if(st.length<3&&e.cap)st.push(['KONTENJAN',String(e.cap)+' kişi']);
     st=st.slice(0,3);
     var sy=by+(story?90:64),colW=CW/st.length;
@@ -18320,6 +18329,7 @@ window.helpReply=async function(id){
       if(i){ctx.fillStyle=th==='orange'?'rgba(255,255,255,.35)':'rgba(255,255,255,.16)';ctx.fillRect(X+i*colW,sy+24,3,120);}
       ctx.font='800 28px Inter, sans-serif';K.sp(ctx,'5px');ctx.fillStyle=muted;ctx.fillText(s[0],sx,sy+62);K.sp(ctx,'0px');
       var vf=K.fitFont(ctx,s[1],'800','Archivo, sans-serif',60,28,colW-(i?40:20));ctx.font='800 '+vf+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.fillText(s[1],sx,sy+136);});
+    if(trNote){ctx.font='600 '+(story?38:32)+'px Inter, sans-serif';ctx.fillStyle=muted;K.wrap(ctx,trNote,CW,story?3:2).forEach(function(l,i){ctx.fillText(l,X,sy+(story?230:200)+i*(story?50:42));});}
     // son kayıt
     var dl=dParts(e.deadline);
     if(dl&&story){ctx.font='700 36px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText('Son kayıt: '+dl.g+' '+dl.ay+' '+dl.yil,X,sy+230);}
@@ -18328,7 +18338,7 @@ window.helpReply=async function(id){
     var fy=story?1760:H-64;
     ctx.fillStyle=th==='orange'?'rgba(255,255,255,.3)':'rgba(255,255,255,.12)';ctx.fillRect(X,fy-(story?64:54),CW,2);
     if(lg){ctx.save();ctx.globalAlpha=.8;var flw=story?210:180,flh=flw*lg.height/lg.width;ctx.drawImage(lg,X,fy-flh+4,flw,flh);ctx.restore();}
-    ctx.font='700 '+(story?30:26)+'px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText('Kayıt: runclubturkiye.com',W-X,fy);ctx.textAlign='left';
+    ctx.font='700 '+(story?30:26)+'px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText(e.kind==='training'?'runclubturkiye.com':'Kayıt: runclubturkiye.com',W-X,fy);ctx.textAlign='left';
   }
   window.evDrawCard=draw;
 
@@ -18351,7 +18361,8 @@ window.helpReply=async function(id){
   function text(e){var dp=dParts(e.date);
     return '🏃 '+(e.title||'Etkinlik')+(e.clubName?' — '+e.clubName:'')+'\n'
       +[dp?'📅 '+dp.g+' '+dp.ay+' '+dp.gun:'',e.city?'📍 '+e.city:'',distTxt(e)?'📏 '+distTxt(e):''].filter(Boolean).join('\n')
-      +'\n\nKayıt ve detaylar 👉 '+evUrl(e);}
+      +(e.kind==='training'&&e.time?'\n⏰ '+e.time:'')+(e.kind==='training'&&e.pace?'\n⚡ '+e.pace:'')
+      +'\n\n'+(e.kind==='training'?'Kulübümüzle koşmak için 👉 ':'Kayıt ve detaylar 👉 ')+evUrl(e);}
   function blob(){return new Promise(function(res){document.getElementById('evs-cv').toBlob(function(b){res(b);},'image/png');});}
   function fname(){return 'runclubturkiye-'+slugFile(ST.e.title)+'-'+ST.fmt+'.png';}
   async function redraw(){var cv=document.getElementById('evs-cv');if(!cv)return;try{await draw(cv,ST.e,ST);}catch(e){T('Kart çizilemedi: '+e.message,'err');}}
@@ -18366,7 +18377,7 @@ window.helpReply=async function(id){
     var old=document.getElementById('evs');if(old)old.remove();
     var canFiles=false;try{canFiles=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'t.png',{type:'image/png'})]}));}catch(_){}
     var ov=document.createElement('div');ov.id='evs';ov.className='rrs-ov';
-    ov.innerHTML='<div class="rrs-box" role="dialog" aria-label="Etkinlik kartını paylaş"><div class="rrs-hd"><b>'+(fresh?'🎉 Etkinliğin kaydedildi — kartın hazır':'📲 Etkinlik kartını paylaş')+'</b><button class="rrs-x" aria-label="Kapat" onclick="evsClose()">×</button></div>'
+    ov.innerHTML='<div class="rrs-box" role="dialog" aria-label="Etkinlik kartını paylaş"><div class="rrs-hd"><b>'+(e.kind==='training'?(fresh?'🎉 Antrenman kaydedildi — kartın hazır':'📲 Antrenman kartını paylaş'):(fresh?'🎉 Etkinliğin kaydedildi — kartın hazır':'📲 Etkinlik kartını paylaş'))+'</b><button class="rrs-x" aria-label="Kapat" onclick="evsClose()">×</button></div>'
       +'<div class="rrs-body"><div class="rrs-prev"><canvas id="evs-cv" width="1080" height="1920"></canvas></div><div>'
       +'<p class="rrs-lbl">Format</p><div class="rrs-seg" data-k="fmt"><button class="on" data-v="story">Story 9:16</button><button data-v="post">Gönderi 4:5</button></div>'
       +'<p class="rrs-lbl">Tema</p><div class="rrs-seg" data-k="theme"><button class="on" data-v="night">Gece</button><button data-v="orange">Turuncu</button><button data-v="photo">📷 Fotoğraf</button></div>'
@@ -18374,7 +18385,7 @@ window.helpReply=async function(id){
       +(canFiles?'<button class="rrs-main" onclick="evsShare()">📲 Paylaş — Instagram, WhatsApp, Facebook…</button>':'<button class="rrs-main" onclick="evsDownload()">⬇ Kartı indir (PNG)</button>')
       +'<div class="rrs-row">'+(canFiles?'<button class="rrs-btn" onclick="evsDownload()">⬇ İndir</button>':'')+'<button class="rrs-btn" onclick="evsCopy()">🔗 Metni kopyala</button></div>'
       +'<div class="rrs-row"><a class="rrs-btn wa" target="_blank" rel="noopener" id="evs-wa">WhatsApp</a><a class="rrs-btn fb" target="_blank" rel="noopener" id="evs-fb">Facebook</a></div>'
-      +'<div class="rrs-hint">Kartta etkinlik formuna girdiğin bilgiler yer alır: kulüp, ad, tarih, şehir, mesafe, pace, ücret ve son kayıt. '+(e.status==='pending'?'<b>Not:</b> Etkinlik onaylanınca kayıt bağlantısı çalışır.':'')+(canFiles?' <b>Instagram Story:</b> Paylaş → Instagram → Hikâye.':' <b>Instagram:</b> Kartı indir, telefondan Hikâye olarak yükle.')+'</div>'
+      +'<div class="rrs-hint">'+(e.kind==='training'?'Kartta antrenman bilgilerin yer alır: kulüp, başlık, tarih, saat, konum ve pace/detay. ':'Kartta etkinlik formuna girdiğin bilgiler yer alır: kulüp, ad, tarih, şehir, mesafe, pace, ücret ve son kayıt. ')+(e.status==='pending'?'<b>Not:</b> Etkinlik onaylanınca kayıt bağlantısı çalışır.':'')+(canFiles?' <b>Instagram Story:</b> Paylaş → Instagram → Hikâye.':' <b>Instagram:</b> Kartı indir, telefondan Hikâye olarak yükle.')+'</div>'
       +'</div></div></div>';
     document.body.appendChild(ov);document.body.style.overflow='hidden';
     ov.addEventListener('click',function(ev){if(ev.target===ov)window.evsClose();});
@@ -18389,6 +18400,12 @@ window.helpReply=async function(id){
     document.getElementById('evs-file').addEventListener('change',function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;var u=URL.createObjectURL(f),im=new Image();
       im.onload=function(){ST.img=im;ST.theme='photo';ov.querySelectorAll('[data-k="theme"] button').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-v')==='photo');});redraw();};im.src=u;});
     await redraw();track('open');
+  };
+  window.trShareCard=function(t,fresh){
+    if(!t)return;
+    var cid=t.clubId||'';var club=(window.CLUBS||[]).find(function(c){return c.id===cid;});
+    var url='https://www.runclubturkiye.com'+(club&&club.slug?'/kulup/'+encodeURIComponent(club.slug):'');
+    window.evShareCard({kind:'training',id:t.id||'',title:t.title||'Antrenman',cat:t.type||'Antrenman',date:t.date||'',time:t.time||'',city:t.location||'',pace:t.pace||'',clubName:t.clubName||(window.CU&&window.CU.clubName)||'',clubId:cid,status:'approved',_url:url},fresh);
   };
   window.evsClose=function(){var o=document.getElementById('evs');if(o)o.remove();document.body.style.overflow='';};
   window.evsShare=async function(){

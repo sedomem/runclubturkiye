@@ -1029,9 +1029,10 @@ footer{background:var(--dark3);border-top:none;padding:50px 0 0;margin-top:0}
 /* ═══════════════════════════════════════
    COMMUNITY PAGE
 ═══════════════════════════════════════ */
-#community-grid{display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start}
+#community-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+#community-grid>*{min-width:0}
 .comm-feed{display:flex;flex-direction:column;gap:16px}
-.comm-post-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--r);padding:20px;transition:var(--transition)}
+.comm-post-card{overflow-wrap:anywhere;background:var(--card);border:1.5px solid var(--border);border-radius:var(--r);padding:20px;transition:var(--transition)}
 .comm-post-card:hover{border-color:var(--or);box-shadow:0 4px 20px rgba(232,98,42,.1)}
 .comm-post-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .comm-avatar{width:40px;height:40px;border-radius:50%;background:var(--or);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;overflow:hidden}
@@ -1089,7 +1090,7 @@ footer{background:var(--dark3);border-top:none;padding:50px 0 0;margin-top:0}
 .comm-today-ev-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .comm-today-ev-meta{font-size:11px;color:var(--muted)}
 @media(max-width:768px){
-  #community-grid{grid-template-columns:1fr}
+  #community-grid{grid-template-columns:minmax(0,1fr)}
   .comm-sidebar{position:static}
 }
 

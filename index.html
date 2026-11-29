@@ -3218,6 +3218,9 @@ window.rcSyncPushToken=async function(){
   }
 };
 
+// Sayfa yüklenince (bugünkü değişiklikten önceki davranış)
+window.addEventListener('load',()=>{try{window.rcSyncPushToken&&window.rcSyncPushToken();}catch(e){}});
+
 // ✅ MANUAL SERVICE WORKER RESET - Debug için
 window.resetServiceWorker = async function() {
   if(!('serviceWorker' in navigator)) {
@@ -3279,7 +3282,7 @@ onAuthStateChanged(auth,async user=>{
     window.CU={uid:user.uid,email:user.email,name:d.name||user.displayName||user.email.split('@')[0],role,totalKm:d.totalKm||0,eventCount:d.eventCount||0,clubCount:d.clubCount||0,badges:d.badges||[],...d};
     // Push: izin verilmişse FCM token'ı bu hesaba kaydet (token yalnızca CU hazır olunca yazılabilir)
     const _cu=window.CU;
-    try{setTimeout(()=>window.rcSyncPushToken&&window.rcSyncPushToken(),1500);}catch(e){}
+    // (Push token senkronu girişten hemen sonra servis çalışanını yeniden kaydedip oturumu düşürüyordu — kaldırıldı)
     // Aktiflik ölçümü: oturum başına bir kez son görülme zamanı
     try{if(!sessionStorage.getItem('rc_seen_'+user.uid)){sessionStorage.setItem('rc_seen_'+user.uid,'1');setDoc(doc(db,'users',user.uid),{lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});}}catch(e){}
     // KVKK: sağlık/acil durum bilgileri ayrı, yalnızca kişinin kendisinin okuyabildiği alanda

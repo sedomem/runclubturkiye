@@ -17910,7 +17910,7 @@ window.helpReply=async function(id){
   function plain(h){var d=document.createElement('div');d.innerHTML=String(h||'').replace(/<\/(p|h[1-6]|li|div|tr|td|th|blockquote)>|<br\s*\/?>/gi,' ');return (d.textContent||'').replace(/\s+/g,' ').trim();}
   function stars(n){n=+n||0;return n?'⭐'.repeat(n):'';}
   function dt(d){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[3]+'.'+m[2]+'.'+m[1]:'';}
-  window.openRaceReport=function(id){var cur=document.querySelector('.pg.active');window._discFromNext=cur&&cur.id!=='pg-discussions'?cur.id.slice(3):null;window._selectedDiscRaceId=id;nav('discussions');window.selectDiscRace(id);window.scrollTo(0,0);};
+  window.openRaceReport=function(id){var cur=document.querySelector('.pg.on');window._discFromNext=cur&&cur.id!=='pg-discussions'?cur.id.slice(3):null;window._selectedDiscRaceId=id;nav('discussions');window.selectDiscRace(id);window.scrollTo(0,0);};
   function card(r){
     var p=r.report,sum=plain(p.ozet).slice(0,130);
     return '<div class="card" style="padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px" onclick="openRaceReport(\''+r.id+'\')">'

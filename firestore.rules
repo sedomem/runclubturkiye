@@ -141,13 +141,13 @@ service cloud.firestore {
 
     // KVKK: katılım kayıtları e-posta içerir; yalnızca sahibi ve yöneticiler okur.
     // Kulüp yarışı katılımları (e-posta içermez) giriş yapmış üyelere açıktır.
-    function ownsDoc(d) { return isAuth() && (d.get('uid', '') == uid() || d.get('userId', '') == uid()); }
+    function ownsDoc(d) { return isAuth() && (d.uid == uid() || d.userId == uid()); }
 
-    function myEventRsvp(d) { return d.get('eventId', '') != '' && isMyEvent(d.get('eventId', '')); }
+    function myEventRsvp(d) { return d.eventId is string && isMyEvent(d.eventId); }
 
     match /rsvps/{id} {
       allow read: if isSuperAdmin() || myEventRsvp(resource.data) || ownsDoc(resource.data)
-        || (isAuth() && resource.data.get('type', '') == 'club_race');
+        || (isAuth() && resource.data.type == 'club_race');
       allow create: if ownsDoc(request.resource.data);
       allow update: if ownsDoc(resource.data) || isSuperAdmin() || myEventRsvp(resource.data);
       allow delete: if ownsDoc(resource.data) || isSuperAdmin() || myEventRsvp(resource.data);
@@ -166,7 +166,7 @@ service cloud.firestore {
         && d.get('uid', '') == uid()
         && (d.get('status', '') == 'pending' || (d.get('status', '') == 'approved' && openClub(d.clubId)));
     }
-    function myClubMembership(d) { return isMyClub(d.get('clubId', '')) || (isGroupAdmin() && d.get('clubAdminUid', '') == uid()); }
+    function myClubMembership(d) { return isMyClub(d.clubId) || (isGroupAdmin() && d.clubAdminUid == uid()); }
 
     match /memberships/{id} {
       allow read: if isSuperAdmin() || myClubMembership(resource.data) || ownsDoc(resource.data);
@@ -188,10 +188,10 @@ service cloud.firestore {
     }
 
     match /applications/{id} {
-      allow read: if isSuperAdmin() || (isAuth() && resource.data.get('uid', '') == uid());
+      allow read: if isSuperAdmin() || (isAuth() && resource.data.uid == uid());
       // Başvuru, hesabı yeni açılan kişi tarafından 'pending' olarak yapılır
       allow create: if isAuth() && request.resource.data.keys().hasOnly(['name','email','phone','city','clubName','uid','status','createdAt'])
-        && request.resource.data.get('uid', '') == uid()
+        && request.resource.data.uid == uid()
         && request.resource.data.status == 'pending'
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && request.resource.data.email is string && request.resource.data.email.size() <= 200
@@ -310,7 +310,7 @@ service cloud.firestore {
       allow read: if isAuth() && (
         resource.data.userId == uid() ||
         isSuperAdmin() ||
-        isMyClub(resource.data.get('clubId', ''))
+        isMyClub(resource.data.clubId)
       );
       allow create: if isAuth() && request.resource.data.userId == uid();
       allow update: if isAuth() && resource.data.userId == uid();

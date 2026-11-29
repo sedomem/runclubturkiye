@@ -3264,7 +3264,11 @@ const gp=new GoogleAuthProvider();
 const SUPER_EMAIL='sedomem@gmail.com';
 window._fb={auth,db,storage,gp,SUPER_EMAIL,serverTimestamp,deleteField,doc,setDoc,getDoc,collection,addDoc,getDocs,query,orderBy,updateDoc,deleteDoc,where,increment,getCountFromServer,onSnapshot,createUserWithEmailAndPassword,signInWithEmailAndPassword,signInWithPopup,signOut,ref,uploadBytes,getDownloadURL,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider};
 
+window._rcAuthLog=function(tag){try{addDoc(collection(db,'client_errors'),{msg:String('AUTHDIAG '+tag+' | '+(new Error().stack||'')).replace(/\s+/g,' ').slice(0,590),ua:navigator.userAgent.slice(0,390),path:location.pathname.slice(0,290),ts:serverTimestamp()}).catch(()=>{});}catch(_){}};
+(function(){const _so=window._fb.signOut;window._fb.signOut=function(a){window._rcAuthLog('signOut-called uid='+(auth.currentUser&&auth.currentUser.uid));return _so(a);};})();
+let _rcAuthSeq=0;
 onAuthStateChanged(auth,async user=>{
+  const _seq=++_rcAuthSeq;
   // Auth state geldi — loading'i HEMEN kapat
   const _ldiv=document.getElementById('loading');
   if(_ldiv)_ldiv.style.display='none';
@@ -3274,6 +3278,7 @@ onAuthStateChanged(auth,async user=>{
     const role=user.email===SUPER_EMAIL?'superadmin':(d.role||'member');
     window.CU={uid:user.uid,email:user.email,name:d.name||user.displayName||user.email.split('@')[0],role,totalKm:d.totalKm||0,eventCount:d.eventCount||0,clubCount:d.clubCount||0,badges:d.badges||[],...d};
     // Push: izin verilmişse FCM token'ı bu hesaba kaydet (token yalnızca CU hazır olunca yazılabilir)
+    const _cu=window.CU;
     try{setTimeout(()=>window.rcSyncPushToken&&window.rcSyncPushToken(),1500);}catch(e){}
     // Aktiflik ölçümü: oturum başına bir kez son görülme zamanı
     try{if(!sessionStorage.getItem('rc_seen_'+user.uid)){sessionStorage.setItem('rc_seen_'+user.uid,'1');setDoc(doc(db,'users',user.uid),{lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});}}catch(e){}
@@ -3290,6 +3295,8 @@ onAuthStateChanged(auth,async user=>{
         await updateDoc(doc(db,'users',user.uid),{bloodType:deleteField(),medicalNotes:deleteField(),emergencyContact:deleteField()});
       }
     }catch(e){console.warn('[health]',e.message);}
+    // Bu sırada oturum kapandı ya da başka bir oturum açıldıysa bu akışı bırak
+    if(_seq!==_rcAuthSeq||window.CU!==_cu){window._rcAuthLog('flow-aborted role='+role+' uid='+user.uid+' now='+(auth.currentUser&&auth.currentUser.uid));return;}
     // GroupAdmin için clubId cache — memberships'ten al
     if(role==='groupadmin'&&!window.CU.clubId){
       // Senkron yap — gNav açılmadan önce clubId hazır olsun
@@ -3305,6 +3312,7 @@ onAuthStateChanged(auth,async user=>{
         }
       }catch(e){window.CU.clubId=user.uid;}
     }
+    if(_seq!==_rcAuthSeq||!window.CU)return;
     document.getElementById('nav-guest').style.display='none';
     document.body.classList.remove('is-guest');
     document.getElementById('nav-user').style.display='flex';
@@ -3332,6 +3340,7 @@ onAuthStateChanged(auth,async user=>{
     // Push bildirim izni banner'ı göster
     setTimeout(()=>{if(typeof window.checkAndRequestPush==='function')window.checkAndRequestPush();},2000);
   }else{
+    if(window.CU&&window.CU.uid)window._rcAuthLog('auth-null-after-user uid='+window.CU.uid+' role='+window.CU.role);
     window.CU=null;
     if(typeof window.syncMobileMenu==='function')window.syncMobileMenu();
     document.getElementById('nav-guest').style.display='flex';

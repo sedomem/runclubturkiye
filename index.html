@@ -13852,7 +13852,7 @@ window.injectEventSchema = function(e) {
     try {
       if (window._fb && window._fb.db) {
         window._fb.addDoc(window._fb.collection(window._fb.db, 'client_errors'), {
-          msg: String(msg || '').slice(0, 500),
+          msg: (String(msg || '') + ' | ' + String(window._lastErrStack || '').replace(/\s+/g,' ')).slice(0, 590),
           ua: navigator.userAgent,
           path: location.pathname,
           ts: window._fb.serverTimestamp()
@@ -13874,6 +13874,7 @@ window.injectEventSchema = function(e) {
 
   window.onerror = function(msg, src, line, col, err) {
     if (shouldIgnore(String(msg))) return false;
+    window._lastErrStack = err && err.stack ? err.stack : (src + ':' + line + ':' + col);
     showErrorBoundary(String(msg));
     return false;
   };
@@ -13881,6 +13882,7 @@ window.injectEventSchema = function(e) {
   window.addEventListener('unhandledrejection', function(e) {
     var msg = e.reason ? String(e.reason.message || e.reason) : '';
     if (shouldIgnore(msg)) return;
+    window._lastErrStack = e.reason && e.reason.stack ? e.reason.stack : '';
     showErrorBoundary(msg);
   });
 })();
@@ -17422,6 +17424,7 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
     var el=document.getElementById('strava-box');if(!el||!window.CU)return;
     var c=await cfg();
     if(!S.conn&&S.conn!==false){await getConn();if(!S.conn)S.conn=null;}
+    if(!window.CU)return;
     if(!S.conn){
       if(!c.configured){el.innerHTML=CU.role==='superadmin'?'<div class="sv-card" style="font-size:12.5px;color:var(--muted)"><b style="color:var(--text)">Strava (yalnızca sen görüyorsun):</b> Bağlantı hazır, Vercel\'e STRAVA_CLIENT_ID ve STRAVA_CLIENT_SECRET eklenince üyelere açılır.</div>':'';return;}
       el.innerHTML='<div class="sv-card"><div class="sv-hd"><div class="sv-logo">'+LOGO+'</div><div style="flex:1;min-width:180px"><h4>Strava\'yı bağla</h4><p>Koşuların otomatik gelsin; haftalık km, aylık toplam ve yarışların tek yerde.</p></div><button class="sv-btn" onclick="stravaConnect()">'+LOGO+' Strava ile bağlan</button></div></div>';

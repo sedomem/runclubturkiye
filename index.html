@@ -17905,7 +17905,7 @@ window.helpReply=async function(id){
   var esc=function(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
   window.rcHasReport=function(r){var p=r&&r.report;return !!(p&&(p.ozet||p.parkurPuan||p.teknik));};
   function list(){return (window.RACES||[]).filter(window.rcHasReport).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});}
-  function plain(h){var d=document.createElement('div');d.innerHTML=h||'';return (d.textContent||'').replace(/\s+/g,' ').trim();}
+  function plain(h){var d=document.createElement('div');d.innerHTML=String(h||'').replace(/<\/(p|h[1-6]|li|div|tr|td|th|blockquote)>|<br\s*\/?>/gi,' ');return (d.textContent||'').replace(/\s+/g,' ').trim();}
   function stars(n){n=+n||0;return n?'⭐'.repeat(n):'';}
   function dt(d){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[3]+'.'+m[2]+'.'+m[1]:'';}
   window.openRaceReport=function(id){window._selectedDiscRaceId=id;nav('discussions');window.selectDiscRace(id);window.scrollTo(0,0);};
@@ -17914,7 +17914,7 @@ window.helpReply=async function(id){
     return '<div class="card" style="padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px" onclick="openRaceReport(\''+r.id+'\')">'
       +'<div style="font-size:11px;font-weight:700;color:var(--or)">📋 YARIŞ RAPORU'+(r.date?' · '+dt(r.date):'')+'</div>'
       +'<div style="font-size:15px;font-weight:700;line-height:1.3">'+esc(r.name)+'</div>'
-      +((p.parkurPuan||p.orgPuan)?'<div style="font-size:12px;color:var(--muted)">'+(p.parkurPuan?'Parkur '+stars(p.parkurPuan):'')+(p.parkurPuan&&p.orgPuan?' · ':'')+(p.orgPuan?'Organizasyon '+stars(p.orgPuan):'')+'</div>':'')
+      +((p.parkurPuan||p.orgPuan)?'<div style="font-size:12px;color:var(--muted)">'+(p.parkurPuan?'⭐ Parkur '+p.parkurPuan+'/5':'')+(p.parkurPuan&&p.orgPuan?' · ':'')+(p.orgPuan?(p.parkurPuan?'':'⭐ ')+'Org. '+p.orgPuan+'/5':'')+'</div>':'')
       +(sum?'<div style="font-size:12.5px;color:var(--muted);line-height:1.5">'+esc(sum)+(plain(p.ozet).length>130?'…':'')+'</div>':'')
       +'<div style="font-size:12px;font-weight:700;color:var(--or);margin-top:auto">Raporu oku →</div></div>';
   }

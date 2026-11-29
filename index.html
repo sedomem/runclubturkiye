@@ -3189,8 +3189,8 @@ if('serviceWorker' in navigator) {
 }
 
 // Sayfa yüklenince otomatik token yenile (izin verilmişse)
-window.addEventListener('load',async()=>{
-  if(!_messaging)return;
+window.rcSyncPushToken=async function(){
+  if(!_messaging||!window.CU||!('Notification' in window))return;
   if(Notification.permission==='granted'){
     try{
       let swReg2;
@@ -3205,14 +3205,12 @@ window.addEventListener('load',async()=>{
       const token=await getToken(_messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:swReg2});
       if(token){
         localStorage.setItem('rct_fcm_token',token);
-        if(window.CU){
-          const fb=window._fb;
-          fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true}).catch(()=>{});
-        }
+        const fb=window._fb;
+        fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true}).catch(()=>{});
       }
     }catch(e){console.warn('[FCM] Auto token refresh:',e.message);}
   }
-});
+};
 
 // ✅ MANUAL SERVICE WORKER RESET - Debug için
 window.resetServiceWorker = async function() {
@@ -3269,6 +3267,8 @@ onAuthStateChanged(auth,async user=>{
     const d=snap.exists()?snap.data():{};
     const role=user.email===SUPER_EMAIL?'superadmin':(d.role||'member');
     window.CU={uid:user.uid,email:user.email,name:d.name||user.displayName||user.email.split('@')[0],role,totalKm:d.totalKm||0,eventCount:d.eventCount||0,clubCount:d.clubCount||0,badges:d.badges||[],...d};
+    // Push: izin verilmişse FCM token'ı bu hesaba kaydet (token yalnızca CU hazır olunca yazılabilir)
+    try{setTimeout(()=>window.rcSyncPushToken&&window.rcSyncPushToken(),1500);}catch(e){}
     // Aktiflik ölçümü: oturum başına bir kez son görülme zamanı
     try{if(!sessionStorage.getItem('rc_seen_'+user.uid)){sessionStorage.setItem('rc_seen_'+user.uid,'1');setDoc(doc(db,'users',user.uid),{lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});}}catch(e){}
     // KVKK: sağlık/acil durum bilgileri ayrı, yalnızca kişinin kendisinin okuyabildiği alanda

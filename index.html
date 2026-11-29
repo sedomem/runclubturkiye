@@ -1029,10 +1029,9 @@ footer{background:var(--dark3);border-top:none;padding:50px 0 0;margin-top:0}
 /* ═══════════════════════════════════════
    COMMUNITY PAGE
 ═══════════════════════════════════════ */
-#community-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
-#community-grid>*{min-width:0}
+#community-grid{display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start}
 .comm-feed{display:flex;flex-direction:column;gap:16px}
-.comm-post-card{overflow-wrap:anywhere;background:var(--card);border:1.5px solid var(--border);border-radius:var(--r);padding:20px;transition:var(--transition)}
+.comm-post-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--r);padding:20px;transition:var(--transition)}
 .comm-post-card:hover{border-color:var(--or);box-shadow:0 4px 20px rgba(232,98,42,.1)}
 .comm-post-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .comm-avatar{width:40px;height:40px;border-radius:50%;background:var(--or);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;overflow:hidden}
@@ -1090,7 +1089,7 @@ footer{background:var(--dark3);border-top:none;padding:50px 0 0;margin-top:0}
 .comm-today-ev-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .comm-today-ev-meta{font-size:11px;color:var(--muted)}
 @media(max-width:768px){
-  #community-grid{grid-template-columns:minmax(0,1fr)}
+  #community-grid{grid-template-columns:1fr}
   .comm-sidebar{position:static}
 }
 
@@ -3086,7 +3085,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
-
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,onAuthStateChanged,signOut,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -3113,12 +3112,7 @@ window.requestPushPermission=async function(){
   if(!_messaging){toast('Push desteği yok','err');return null;}
   try{
     const perm=await Notification.requestPermission();
-    if(perm!=='granted'){
-      toast('Bildirim izni verilmedi','err');
-      // Token alınamadığı için kaydı "açık" bırakma (kayıtta işaretlenmiş olabilir)
-      if(window.CU){try{const fb=window._fb;fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{pushEnabled:false},{merge:true}).catch(()=>{});window.CU.pushEnabled=false;}catch(_){}}
-      return null;
-    }
+    if(perm!=='granted'){toast('Bildirim izni verilmedi','err');return null;}
     
     // ✅ FORCE UPDATE: firebase-messaging-sw.js'i her zaman güncelle
     let swReg;
@@ -3195,8 +3189,8 @@ if('serviceWorker' in navigator) {
 }
 
 // Sayfa yüklenince otomatik token yenile (izin verilmişse)
-window.rcSyncPushToken=async function(){
-  if(!_messaging||!window.CU||!('Notification' in window))return;
+window.addEventListener('load',async()=>{
+  if(!_messaging)return;
   if(Notification.permission==='granted'){
     try{
       let swReg2;
@@ -3211,15 +3205,14 @@ window.rcSyncPushToken=async function(){
       const token=await getToken(_messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:swReg2});
       if(token){
         localStorage.setItem('rct_fcm_token',token);
-        const fb=window._fb;
-        fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true}).catch(()=>{});
+        if(window.CU){
+          const fb=window._fb;
+          fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true}).catch(()=>{});
+        }
       }
     }catch(e){console.warn('[FCM] Auto token refresh:',e.message);}
   }
-};
-
-// Sayfa yüklenince (bugünkü değişiklikten önceki davranış)
-window.addEventListener('load',()=>{try{window.rcSyncPushToken&&window.rcSyncPushToken();}catch(e){}});
+});
 
 // ✅ MANUAL SERVICE WORKER RESET - Debug için
 window.resetServiceWorker = async function() {
@@ -3267,11 +3260,7 @@ const gp=new GoogleAuthProvider();
 const SUPER_EMAIL='sedomem@gmail.com';
 window._fb={auth,db,storage,gp,SUPER_EMAIL,serverTimestamp,deleteField,doc,setDoc,getDoc,collection,addDoc,getDocs,query,orderBy,updateDoc,deleteDoc,where,increment,getCountFromServer,onSnapshot,createUserWithEmailAndPassword,signInWithEmailAndPassword,signInWithPopup,signOut,ref,uploadBytes,getDownloadURL,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider};
 
-window._rcAuthLog=function(tag){try{addDoc(collection(db,'client_errors'),{msg:String('AUTHDIAG '+tag+' | '+(new Error().stack||'')).replace(/\s+/g,' ').slice(0,590),ua:navigator.userAgent.slice(0,390),path:location.pathname.slice(0,290),ts:serverTimestamp()}).catch(()=>{});}catch(_){}};
-(function(){const _so=window._fb.signOut;window._fb.signOut=function(a){window._rcAuthLog('signOut-called uid='+(auth.currentUser&&auth.currentUser.uid));return _so(a);};})();
-let _rcAuthSeq=0;
 onAuthStateChanged(auth,async user=>{
-  const _seq=++_rcAuthSeq;
   // Auth state geldi — loading'i HEMEN kapat
   const _ldiv=document.getElementById('loading');
   if(_ldiv)_ldiv.style.display='none';
@@ -3280,9 +3269,6 @@ onAuthStateChanged(auth,async user=>{
     const d=snap.exists()?snap.data():{};
     const role=user.email===SUPER_EMAIL?'superadmin':(d.role||'member');
     window.CU={uid:user.uid,email:user.email,name:d.name||user.displayName||user.email.split('@')[0],role,totalKm:d.totalKm||0,eventCount:d.eventCount||0,clubCount:d.clubCount||0,badges:d.badges||[],...d};
-    // Push: izin verilmişse FCM token'ı bu hesaba kaydet (token yalnızca CU hazır olunca yazılabilir)
-    const _cu=window.CU;
-    // (Push token senkronu girişten hemen sonra servis çalışanını yeniden kaydedip oturumu düşürüyordu — kaldırıldı)
     // Aktiflik ölçümü: oturum başına bir kez son görülme zamanı
     try{if(!sessionStorage.getItem('rc_seen_'+user.uid)){sessionStorage.setItem('rc_seen_'+user.uid,'1');setDoc(doc(db,'users',user.uid),{lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});}}catch(e){}
     // KVKK: sağlık/acil durum bilgileri ayrı, yalnızca kişinin kendisinin okuyabildiği alanda
@@ -3298,8 +3284,6 @@ onAuthStateChanged(auth,async user=>{
         await updateDoc(doc(db,'users',user.uid),{bloodType:deleteField(),medicalNotes:deleteField(),emergencyContact:deleteField()});
       }
     }catch(e){console.warn('[health]',e.message);}
-    // Bu sırada oturum kapandı ya da başka bir oturum açıldıysa bu akışı bırak
-    if(_seq!==_rcAuthSeq||window.CU!==_cu){window._rcAuthLog('flow-aborted role='+role+' uid='+user.uid+' now='+(auth.currentUser&&auth.currentUser.uid));return;}
     // GroupAdmin için clubId cache — memberships'ten al
     if(role==='groupadmin'&&!window.CU.clubId){
       // Senkron yap — gNav açılmadan önce clubId hazır olsun
@@ -3315,7 +3299,6 @@ onAuthStateChanged(auth,async user=>{
         }
       }catch(e){window.CU.clubId=user.uid;}
     }
-    if(_seq!==_rcAuthSeq||!window.CU)return;
     document.getElementById('nav-guest').style.display='none';
     document.body.classList.remove('is-guest');
     document.getElementById('nav-user').style.display='flex';
@@ -3343,7 +3326,6 @@ onAuthStateChanged(auth,async user=>{
     // Push bildirim izni banner'ı göster
     setTimeout(()=>{if(typeof window.checkAndRequestPush==='function')window.checkAndRequestPush();},2000);
   }else{
-    if(window.CU&&window.CU.uid)window._rcAuthLog('auth-null-after-user uid='+window.CU.uid+' role='+window.CU.role);
     window.CU=null;
     if(typeof window.syncMobileMenu==='function')window.syncMobileMenu();
     document.getElementById('nav-guest').style.display='flex';
@@ -4548,7 +4530,7 @@ window.approveApplication=async(appId,uid)=>{
 
     // 6. Onay e-postası gönder (Firebase Email Extension)
     if(email){
-      const WELCOME_HTML=`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"/><meta name="x-apple-disable-message-reformatting"/><title>RunClubTürkiye</title><style>@media(max-width:620px){.pad{padding:26px 20px!important}.hero{font-size:24px!important}}</style></head><body style="margin:0;padding:0;background:#F2EFEA"><div style="display:none;max-height:0;overflow:hidden;opacity:0">{{CLUB_NAME}} artık RunClubTürkiye'de! Grup Admin panelin açıldı.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2EFEA"><tr><td align="center" style="padding:26px 12px 40px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px"><tr><td align="center" style="padding:4px 0 18px"><a href="https://www.runclubturkiye.com"><img src="https://www.runclubturkiye.com/logo.png" width="200" height="41" alt="RunClubTürkiye" style="display:block;border:0;width:200px;height:auto"/></a></td></tr><tr><td style="background:#ffffff;border-radius:18px;overflow:hidden"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:6px;background:#E8622A;font-size:0;line-height:0">&nbsp;</td></tr><tr><td class="pad" style="padding:34px 40px 36px"><div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;letter-spacing:2.5px;color:#E8622A;text-transform:uppercase;margin-bottom:8px">Başvurun onaylandı</div><h1 class="hero" style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:1.2;color:#121010;font-weight:900">Tebrikler {{NAME}}, kulübün yayında! 🎉</h1><p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.65;color:#3b3b3b;">Tebrikler! <b>{{CLUB_NAME}}</b> için grup yöneticisi başvurun <b>onaylandı</b>. Kulübün artık RunClubTürkiye'de; giriş yaptığında menüde <b>Grup Admin Paneli</b> seni bekliyor.</p><h2 style="margin:30px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:1.3;color:#121010">İlk 15 dakikada kulübünü hazırla</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7F2;border:1px solid #F6D9C9;border-radius:14px"><tr><td style="padding:18px 20px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">1</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">Kulüp Ayarları:</b> logo, kapak görseli, kısa açıklama, şehir ve Instagram hesabını ekle.</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">2</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">İlk etkinliğini oluştur:</b> haftalık grup koşunu ya da antrenmanını yayınla; üyeler sitede kaydolsun.</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">3</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">Takvimi doldur:</b> antrenman programını ve kulüpçe katılacağınız yarışları ekle.</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">4</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">Üyelerini davet et:</b> kulüp sayfanın linkini WhatsApp grubunda ve Instagram'da paylaş; başvuruları panelden onayla.</td></tr></table></td></tr></table><div style="padding:18px 0 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:4px 6px 4px 0"><tr><td style="background:#E8622A;border-radius:10px"><a href="https://www.runclubturkiye.com/?go=panel" style="display:inline-block;padding:13px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">Grup Admin Paneline git →</a></td></tr></table></div><h2 style="margin:30px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:1.3;color:#121010">Panelinde neler yapabilirsin?</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">📅</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Etkinlikler</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Grup koşusu ve antrenman oluştur (tarih, mesafe, kontenjan, ücret, pace grupları). Onaydan sonra sitede ve kulüp sayfanda yayınlanır.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">🗓</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Etkinlik Takvimi ve Kulüp Yarışları</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Haftalık antrenman programını ve kulüpçe katılacağınız yarışları ekle; üyelerinin panelinde otomatik görünür.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">👥</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Üyeler ve Başvurular</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Kulübüne katılmak isteyenleri onayla, üye listeni yönet, etkinlik katılımcılarını gör.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">📢</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Duyurular ve Mesajlaşma</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Üyelerine duyuru gönder; bildirim olarak paneline düşsün. Üyelerinle mesajlaş.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">🏅</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Performanslar ve İstatistikler</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Üyelerinin yarış sonuçları, en aktif üyeler ve katılım istatistikleri.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">⚙</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Kulüp Ayarları</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Logo, kapak görseli, açıklama, şehir ve sosyal medya hesapların. İyi görsel ve açıklama, kulüp sayfanı aramalarda öne çıkarır.</div></td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#16171B;border-radius:14px;margin-top:8px"><tr><td style="padding:20px 22px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:11px;font-weight:700;letter-spacing:2px;color:#F0A070;text-transform:uppercase;margin-bottom:10px">Üyelerine sunduklarımız</div><div style="font-size:13.5px;line-height:1.7;color:#E9E9EC">Kulübüne katılan her koşucu kendi panelinde kulüp takvimini görür, etkinliklere kaydolur, koşu dosyalarını yükleyip haftalık km'sini takip eder ve yarış sonuçlarını <b style="color:#fff">story kartı</b> olarak paylaşır. Paylaşılan her kartta kulübünün adı yer alır.</div></td></tr></table><p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.65;color:#3b3b3b;margin-top:8px"><br/>Herhangi bir konuda yardıma ihtiyacın olursa bu e-postayı yanıtlaman yeterli.<br/>İyi koşular! 🧡<br/><b style="color:#E8622A">RunClubTürkiye Ekibi</b></p></td></tr></table></td></tr><tr><td align="center" style="padding:22px 10px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;color:#8a8580"><a href="https://www.instagram.com/runclubturkiye/" style="color:#E8622A;font-weight:700;text-decoration:none">Instagram @runclubturkiye</a> &nbsp;·&nbsp; <a href="https://www.runclubturkiye.com" style="color:#E8622A;font-weight:700;text-decoration:none">runclubturkiye.com</a><br/>Sorun mu var? Bu e-postayı yanıtla ya da <a href="mailto:runclubturkiye@gmail.com" style="color:#8a8580">runclubturkiye@gmail.com</a> adresine yaz.<br/>© 2026 RunClubTürkiye &nbsp;·&nbsp; <a href="https://www.runclubturkiye.com/gizlilik" style="color:#8a8580">Gizlilik</a> &nbsp;·&nbsp; <a href="https://www.runclubturkiye.com/kullanim-kosullari" style="color:#8a8580">Kullanım Koşulları</a></td></tr></table></td></tr></table></body></html>`;
+      const WELCOME_HTML=`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="x-apple-disable-message-reformatting"/><title>RunClubTürkiye</title><style>@media(max-width:620px){.pad{padding:26px 20px!important}.hero{font-size:24px!important}}</style></head><body style="margin:0;padding:0;background:#F2EFEA"><div style="display:none;max-height:0;overflow:hidden;opacity:0">{{CLUB_NAME}} artık RunClubTürkiye'de! Grup Admin panelin açıldı.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2EFEA"><tr><td align="center" style="padding:26px 12px 40px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px"><tr><td align="center" style="padding:4px 0 18px"><a href="https://www.runclubturkiye.com"><img src="https://www.runclubturkiye.com/logo.png" width="200" height="41" alt="RunClubTürkiye" style="display:block;border:0;width:200px;height:auto"/></a></td></tr><tr><td style="background:#ffffff;border-radius:18px;overflow:hidden"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:6px;background:#E8622A;font-size:0;line-height:0">&nbsp;</td></tr><tr><td class="pad" style="padding:34px 40px 36px"><div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;letter-spacing:2.5px;color:#E8622A;text-transform:uppercase;margin-bottom:8px">Başvurun onaylandı</div><h1 class="hero" style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:1.2;color:#121010;font-weight:900">Tebrikler {{NAME}}, kulübün yayında! 🎉</h1><p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.65;color:#3b3b3b;">Tebrikler! <b>{{CLUB_NAME}}</b> için grup yöneticisi başvurun <b>onaylandı</b>. Kulübün artık RunClubTürkiye'de; giriş yaptığında menüde <b>Grup Admin Paneli</b> seni bekliyor.</p><h2 style="margin:30px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:1.3;color:#121010">İlk 15 dakikada kulübünü hazırla</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7F2;border:1px solid #F6D9C9;border-radius:14px"><tr><td style="padding:18px 20px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">1</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">Kulüp Ayarları:</b> logo, kapak görseli, kısa açıklama, şehir ve Instagram hesabını ekle.</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">2</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">İlk etkinliğini oluştur:</b> haftalık grup koşunu ya da antrenmanını yayınla; üyeler sitede kaydolsun.</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">3</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">Takvimi doldur:</b> antrenman programını ve kulüpçe katılacağınız yarışları ekle.</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:34px;padding:0 0 12px"><div style="width:26px;height:26px;border-radius:50%;background:#E8622A;color:#fff;text-align:center;line-height:26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700">4</div></td><td valign="top" style="padding:3px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#3b3b3b"><b style="color:#121010">Üyelerini davet et:</b> kulüp sayfanın linkini WhatsApp grubunda ve Instagram'da paylaş; başvuruları panelden onayla.</td></tr></table></td></tr></table><div style="padding:18px 0 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:4px 6px 4px 0"><tr><td style="background:#E8622A;border-radius:10px"><a href="https://www.runclubturkiye.com/?go=panel" style="display:inline-block;padding:13px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">Grup Admin Paneline git →</a></td></tr></table></div><h2 style="margin:30px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:1.3;color:#121010">Panelinde neler yapabilirsin?</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">📅</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Etkinlikler</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Grup koşusu ve antrenman oluştur (tarih, mesafe, kontenjan, ücret, pace grupları). Onaydan sonra sitede ve kulüp sayfanda yayınlanır.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">🗓</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Etkinlik Takvimi ve Kulüp Yarışları</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Haftalık antrenman programını ve kulüpçe katılacağınız yarışları ekle; üyelerinin panelinde otomatik görünür.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">👥</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Üyeler ve Başvurular</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Kulübüne katılmak isteyenleri onayla, üye listeni yönet, etkinlik katılımcılarını gör.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">📢</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Duyurular ve Mesajlaşma</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Üyelerine duyuru gönder; bildirim olarak paneline düşsün. Üyelerinle mesajlaş.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">🏅</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Performanslar ve İstatistikler</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Üyelerinin yarış sonuçları, en aktif üyeler ve katılım istatistikleri.</div></td></tr><tr><td valign="top" style="width:44px;padding:0 0 14px"><div style="width:36px;height:36px;border-radius:10px;background:#FDF0EA;text-align:center;line-height:36px;font-size:18px">⚙</div></td><td valign="top" style="padding:0 0 14px 6px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:14.5px;font-weight:700;color:#121010;margin:1px 0 3px">Kulüp Ayarları</div><div style="font-size:13.5px;line-height:1.55;color:#5b5b5b">Logo, kapak görseli, açıklama, şehir ve sosyal medya hesapların. İyi görsel ve açıklama, kulüp sayfanı aramalarda öne çıkarır.</div></td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#16171B;border-radius:14px;margin-top:8px"><tr><td style="padding:20px 22px;font-family:Arial,Helvetica,sans-serif"><div style="font-size:11px;font-weight:700;letter-spacing:2px;color:#F0A070;text-transform:uppercase;margin-bottom:10px">Üyelerine sunduklarımız</div><div style="font-size:13.5px;line-height:1.7;color:#E9E9EC">Kulübüne katılan her koşucu kendi panelinde kulüp takvimini görür, etkinliklere kaydolur, koşu dosyalarını yükleyip haftalık km'sini takip eder ve yarış sonuçlarını <b style="color:#fff">story kartı</b> olarak paylaşır. Paylaşılan her kartta kulübünün adı yer alır.</div></td></tr></table><p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.65;color:#3b3b3b;margin-top:8px"><br/>Herhangi bir konuda yardıma ihtiyacın olursa bu e-postayı yanıtlaman yeterli.<br/>İyi koşular! 🧡<br/><b style="color:#E8622A">RunClubTürkiye Ekibi</b></p></td></tr></table></td></tr><tr><td align="center" style="padding:22px 10px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;color:#8a8580"><a href="https://www.instagram.com/runclubturkiye/" style="color:#E8622A;font-weight:700;text-decoration:none">Instagram @runclubturkiye</a> &nbsp;·&nbsp; <a href="https://www.runclubturkiye.com" style="color:#E8622A;font-weight:700;text-decoration:none">runclubturkiye.com</a><br/>Sorun mu var? Bu e-postayı yanıtla ya da <a href="mailto:runclubturkiye@gmail.com" style="color:#8a8580">runclubturkiye@gmail.com</a> adresine yaz.<br/>© 2026 RunClubTürkiye &nbsp;·&nbsp; <a href="https://www.runclubturkiye.com/gizlilik" style="color:#8a8580">Gizlilik</a> &nbsp;·&nbsp; <a href="https://www.runclubturkiye.com/kullanim-kosullari" style="color:#8a8580">Kullanım Koşulları</a></td></tr></table></td></tr></table></body></html>`;
       const emailHtml=WELCOME_HTML
         .replace(/\{\{NAME\}\}/g, name)
         .replace(/\{\{CLUB_NAME\}\}/g, clubName);
@@ -13864,7 +13846,7 @@ window.injectEventSchema = function(e) {
     try {
       if (window._fb && window._fb.db) {
         window._fb.addDoc(window._fb.collection(window._fb.db, 'client_errors'), {
-          msg: (String(msg || '') + ' | ' + String(window._lastErrStack || '').replace(/\s+/g,' ')).slice(0, 590),
+          msg: String(msg || '').slice(0, 500),
           ua: navigator.userAgent,
           path: location.pathname,
           ts: window._fb.serverTimestamp()
@@ -13886,7 +13868,6 @@ window.injectEventSchema = function(e) {
 
   window.onerror = function(msg, src, line, col, err) {
     if (shouldIgnore(String(msg))) return false;
-    window._lastErrStack = err && err.stack ? err.stack : (src + ':' + line + ':' + col);
     showErrorBoundary(String(msg));
     return false;
   };
@@ -13894,7 +13875,6 @@ window.injectEventSchema = function(e) {
   window.addEventListener('unhandledrejection', function(e) {
     var msg = e.reason ? String(e.reason.message || e.reason) : '';
     if (shouldIgnore(msg)) return;
-    window._lastErrStack = e.reason && e.reason.stack ? e.reason.stack : '';
     showErrorBoundary(msg);
   });
 })();
@@ -17436,7 +17416,6 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
     var el=document.getElementById('strava-box');if(!el||!window.CU)return;
     var c=await cfg();
     if(!S.conn&&S.conn!==false){await getConn();if(!S.conn)S.conn=null;}
-    if(!window.CU)return;
     if(!S.conn){
       if(!c.configured){el.innerHTML=CU.role==='superadmin'?'<div class="sv-card" style="font-size:12.5px;color:var(--muted)"><b style="color:var(--text)">Strava (yalnızca sen görüyorsun):</b> Bağlantı hazır, Vercel\'e STRAVA_CLIENT_ID ve STRAVA_CLIENT_SECRET eklenince üyelere açılır.</div>':'';return;}
       el.innerHTML='<div class="sv-card"><div class="sv-hd"><div class="sv-logo">'+LOGO+'</div><div style="flex:1;min-width:180px"><h4>Strava\'yı bağla</h4><p>Koşuların otomatik gelsin; haftalık km, aylık toplam ve yarışların tek yerde.</p></div><button class="sv-btn" onclick="stravaConnect()">'+LOGO+' Strava ile bağlan</button></div></div>';

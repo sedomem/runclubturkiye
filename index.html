@@ -734,7 +734,9 @@ footer{background:var(--dark3);border-top:none;padding:50px 0 0;margin-top:0}
 .help-foot input{flex:1;border:1.5px solid var(--border);border-radius:999px;padding:9px 14px;font-size:13px;background:var(--bg2);color:var(--text)}
 .help-foot button{background:var(--or);color:#fff;border:none;border-radius:50%;width:36px;height:36px;cursor:pointer;flex-shrink:0;font-size:15px}
 @media(max-width:768px){
-  #help-fab{bottom:96px;right:16px;width:48px;height:48px;font-size:21px}
+  #help-fab{bottom:calc(78px + env(safe-area-inset-bottom));right:12px;width:44px;height:44px;font-size:19px;opacity:.94;transition:transform .25s ease,opacity .25s ease}
+  #help-fab.rc-away{transform:translateX(64px);opacity:0;pointer-events:none}
+  #scroll-top{display:none!important}
   #help-panel{bottom:154px;right:12px;left:12px;width:auto}
 }
 /* ━━ BLOG COMMENTS ━━ */
@@ -3064,6 +3066,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 <!-- YARDIM ASİSTANI -->
 <button id="help-fab" onclick="toggleHelpPanel()" aria-label="Yardım">💬</button>
+<script>
+/* Mobilde yardım düğmesi kaydırırken içeriğin üstünde durmasın: aşağı kaydırırken gizlen, durunca/yukarı kaydırınca geri gel */
+(function(){var f=document.getElementById('help-fab');if(!f)return;var last=window.scrollY,t=null;
+  window.addEventListener('scroll',function(){if(window.innerWidth>768){f.classList.remove('rc-away');return;}
+    var y=window.scrollY,p=document.getElementById('help-panel');
+    if(p&&p.classList.contains('on')){last=y;return;}
+    if(y>last+6&&y>120)f.classList.add('rc-away');else if(y<last-6)f.classList.remove('rc-away');
+    last=y;clearTimeout(t);t=setTimeout(function(){f.classList.remove('rc-away');},1400);},{passive:true});})();
+</script>
 <div id="help-panel">
   <div class="help-head">
     <div><b>Yardım Asistanı</b><span>Genellikle anında cevap verir</span></div>

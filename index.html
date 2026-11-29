@@ -9785,7 +9785,7 @@ function renderAdminSection(sec){
   if(sec==='help')setTimeout(()=>window.loadAdminHelp&&window.loadAdminHelp(),100);
   if(sec==='applications')setTimeout(()=>loadApplications&&loadApplications(),100);
   if(sec==='approvals')setTimeout(()=>loadPendingEvents&&loadPendingEvents(),100);
-  if(sec==='chat')setTimeout(()=>loadChatMessages&&loadChatMessages('admin'),100);
+  if(sec==='chat')setTimeout(()=>(window.saChatLoad||loadChatMessages)('admin'),100);
   if(sec==='groupadmins')setTimeout(()=>loadGroupAdmins&&loadGroupAdmins(),100);
   if(sec==='newsletter')setTimeout(()=>loadNewsletterList&&loadNewsletterList(),100);
   if(sec==='firsatlar')setTimeout(()=>window.renderFirsatAdminV2&&window.renderFirsatAdminV2(),60);
@@ -18026,7 +18026,7 @@ window.helpReply=async function(id){
     var tb=document.getElementById('sac-total');if(tb)tb.textContent=tot?tot+' okunmamış':'';
   }
 
-  window.loadChatMessages=async function(){
+  window.saChatLoad=async function(){
     var root=document.getElementById('sa-chat-root');var fb=window._fb;
     if(!root||!fb||!window.CU)return;
     cleanup();S.cur=null;
@@ -18085,7 +18085,9 @@ window.helpReply=async function(id){
     finally{inp.disabled=false;inp.focus();}
   };
   // Eski çağrılar için
-  window.sendChatMessage=function(){return window.saChatSend();};
+  // Eski modül tanımları sonradan yüklendiği için yükleme sonunda yeniden bağla
+  var bindSA=function(){window.loadChatMessages=window.saChatLoad;window.sendChatMessage=function(){return window.saChatSend();};};
+  bindSA();window.addEventListener('load',function(){setTimeout(bindSA,90);});
 
   window.saChatBroadcast=function(){
     var main=document.getElementById('sac-main');var wrap=document.getElementById('sac');if(!main)return;
@@ -18143,7 +18145,7 @@ window.helpReply=async function(id){
       var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});renderMsgs(box,arr,cu.uid,true);
     }).catch(function(e){box.innerHTML='<p class="sac-empty">Yüklenemedi: '+esc(e.message)+'</p>';});
   };
-  window.gSendChat=async function(){
+  var gSendV2=async function(){
     var input=document.getElementById('g-chat-input');var msg=input&&input.value.trim();if(!msg||G.legacy)return;
     var cu=window.CU,fb=window._fb;if(!cu||!cu.uid){T('Oturum hatası, sayfayı yenileyin','err');return;}
     var btn=input.nextElementSibling;if(btn)btn.disabled=true;
@@ -18155,6 +18157,7 @@ window.helpReply=async function(id){
     }catch(e){T('Mesaj gönderilemedi: '+e.message,'err');}
     finally{if(btn)btn.disabled=false;}
   };
+  window.gSendChat=gSendV2;window.addEventListener('load',function(){setTimeout(function(){window.gSendChat=gSendV2;},90);});
 })();
 </script>
 <script id="ga-event-card-js">

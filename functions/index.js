@@ -159,7 +159,18 @@ exports.onPushNotificationCreated = onDocumentCreated(
 
       console.log(`[FCM] title="${title}" target="${data.target}" role="${targetRole}" club="${targetClubId}"`);
 
-      const tokens = await getTargetTokens(targetRole, targetClubId);
+      // Tek hedefli bildirimler (test = 'self', hoş geldin = 'single') yalnızca ilgili cihaza gider;
+      // daha önce bu alanlar yok sayılıp bildirim herkese gidiyordu.
+      let tokens;
+      if (data.target === 'self') {
+        tokens = data.targetToken ? [{uid:'self', token:data.targetToken}] : [];
+      } else if (data.target === 'single') {
+        const u = data.targetUid ? await db.collection('users').doc(String(data.targetUid)).get() : null;
+        const t = u && u.exists ? u.data().fcmToken : '';
+        tokens = t ? [{uid:String(data.targetUid), token:t}] : [];
+      } else {
+        tokens = await getTargetTokens(targetRole, targetClubId);
+      }
       if (!tokens.length) {
         await ref.update({status:'no_subscribers', completedAt:FieldValue.serverTimestamp()});
         return;

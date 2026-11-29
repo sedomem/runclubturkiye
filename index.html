@@ -6485,6 +6485,7 @@ window.openRace=id=>{
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px">
           ${r.mapUrl?`<button class="btn btn-ghost" onclick="window.open('${r.mapUrl}','_blank')">🗺 Haritada Gör</button>`:`<button class="btn btn-ghost" onclick="window.open('https://www.google.com/maps/search/${encodeURIComponent(r.location||'')}','_blank')">🗺 Haritada Gör</button>`}
           ${r.website?`<button class="btn btn-or" onclick="window.open('${r.website.startsWith('http')?r.website:'https://'+r.website}','_blank')">🔗 Web Sitesi</button>`:''}
+          ${r.report&&(r.report.ozet||r.report.parkurPuan||r.report.teknik)?`<button class="btn btn-or" onclick="document.getElementById('tab-ozet-${r.id}').scrollIntoView({behavior:'smooth',block:'start'})">📋 Yarış Raporunu Oku</button>`:''}
           <div style="margin-left:auto;display:flex;gap:8px">
             <button class="social-btn${liked?' liked':''}" id="race-like-btn-${r.id}" onclick="likeRace('${r.id}',this)" style="font-size:13px">
               ${liked?'❤️':'🤍'} Beğen (${r.likes||0})
@@ -11946,8 +11947,9 @@ window.loadCommunityFeed = async function(reset=false) {
       const p = {id:d.id,...d.data()};
       cards.push(renderPostCard(p));
     });
-    if(reset) feedEl.innerHTML = cards.join('');
-    else feedEl.insertAdjacentHTML('beforeend', cards.join(''));
+    const withReports = cards.flatMap((c,i)=>(i%6===5&&window.rcFeedCard)?[c,window.rcFeedCard(Math.floor(i/6))]:[c]);
+    if(reset) feedEl.innerHTML = withReports.join('');
+    else feedEl.insertAdjacentHTML('beforeend', withReports.join(''));
     _commLastDoc = snap.docs[snap.docs.length-1];
     const lmBtn = document.getElementById('comm-load-more');
     if(lmBtn) lmBtn.style.display = snap.docs.length >= 10 ? 'inline-block' : 'none';
@@ -14422,9 +14424,10 @@ body.is-guest div.guest-only{display:flex!important}
 .disc-stars{display:flex;gap:2px;align-items:center;font-size:12px;color:var(--muted)}
 .disc-stars button{border:none;background:none;font-size:20px;cursor:pointer;color:#d6cfc7;padding:0 1px;line-height:1}
 .disc-stars button.on{color:#f5a623}
+.disc-back{display:inline-flex;margin-bottom:10px}
+.rc-more[hidden]{display:none!important}
 .disc-feed-item{padding:12px 0;border-bottom:1px solid var(--border);cursor:pointer}
 .disc-feed-item:hover .ft{color:var(--or)}
-.disc-back{display:none}
 @media(max-width:860px){
   #pg-discussions .disc-hub-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   #pg-discussions .disc-sidebar,#pg-discussions .disc-main{min-width:0;width:auto;box-sizing:border-box}
@@ -14436,7 +14439,6 @@ body.is-guest div.guest-only{display:flex!important}
   #pg-discussions .disc-hub-grid.sel .disc-sidebar{display:none}
   #pg-discussions .disc-hub-grid:not(.sel) .disc-main{display:none}
   #pg-discussions .disc-hub-grid:not(.sel).feed .disc-main{display:block}
-  .disc-back{display:inline-flex;margin-bottom:10px}
   .disc-head{gap:10px}.disc-head h2{font-size:17px!important}
   .disc-tabs button{flex:1}
 }
@@ -14935,7 +14937,7 @@ window.toggleBlogFeatured=async function(id,val){
     var items=(window._discAll||[]).filter(function(d){return d.isApproved!==false;}).sort(function(a,b){return ((b.timestamp&&b.timestamp.seconds)||0)-((a.timestamp&&a.timestamp.seconds)||0);}).slice(0,8);
     var c=counts(),t=today();
     var soon=(window.RACES||[]).filter(function(r){return r.date>=t;}).sort(function(a,b){return a.date<b.date?-1:1;}).slice(0,4);
-    main.innerHTML=window.rcReportsHtml(4)+'<h3 style="font-size:16px;margin:22px 0 4px">🕑 Son yorumlar</h3><p style="font-size:12px;color:var(--muted);margin-bottom:6px">Koşucuların yarışlar hakkında son paylaşımları</p>'
+    main.innerHTML=window.rcReportsHtml(3,true)+'<h3 style="font-size:16px;margin:22px 0 4px">🕑 Son yorumlar</h3><p style="font-size:12px;color:var(--muted);margin-bottom:6px">Koşucuların yarışlar hakkında son paylaşımları</p>'
       +(items.length?items.map(function(d){var date=d.timestamp&&d.timestamp.toDate?d.timestamp.toDate().toLocaleDateString('tr-TR',{day:'numeric',month:'short'}):'';return '<div class="disc-feed-item" onclick="selectDiscRace(\''+d.raceId+'\',true)"><div class="ft" style="font-size:12px;font-weight:700;color:var(--text)">🏁 '+esc(d.raceName||'Yarış')+'</div><div style="font-size:13px;margin:4px 0;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(window.discText?window.discText(d):d.comment)+'</div><div style="font-size:11px;color:var(--muted)">'+esc(d.userName||'Koşucu')+' · '+date+' · ▲ '+((d.upvotes||[]).length)+'</div></div>';}).join('')
         :'<div style="text-align:center;padding:26px 10px;color:var(--muted);font-size:13px"><div style="font-size:36px">💬</div>Henüz yorum yok. Koştuğun bir yarışı seç ve ilk değerlendirmeyi sen yaz!</div>')
       +'<h3 style="font-size:16px;margin:22px 0 8px">🔥 Yaklaşan yarışlar — soru sor, ipucu al</h3>'
@@ -14948,12 +14950,12 @@ window.toggleBlogFeatured=async function(id,val){
     if(window._discAll===null){await loadAll();hero();window.renderDiscRacesList();}
     if(!window._selectedDiscRaceId){if(grid){grid.classList.remove('sel');grid.classList.toggle('feed',window.innerWidth>860);}feed();}
   };
-  window.discBack=function(){window._selectedDiscRaceId=null;var g=document.querySelector('#pg-discussions .disc-hub-grid');if(g)g.classList.remove('sel');window.renderDiscRacesList();feed();window.scrollTo(0,0);};
+  window.discBack=function(){var from=window._discFrom;window._discFrom=null;if(from){window._selectedDiscRaceId=null;nav(from);window.scrollTo(0,0);return;}window._selectedDiscRaceId=null;var g=document.querySelector('#pg-discussions .disc-hub-grid');if(g)g.classList.remove('sel');window.renderDiscRacesList();feed();window.scrollTo(0,0);};
   window.discTab=function(tab,id){['ozet','tartisma'].forEach(function(k){var t=document.getElementById('tab-'+k+'-'+id);if(t)t.style.display=k===tab?'block':'none';var b=document.getElementById('btn-'+k+'-'+id);if(b)b.classList.toggle('on',k===tab);});};
   window.switchDiscTab=window.discTab;
   window.discStar=function(id,n){var sel=document.getElementById('disc-user-rating-'+id);if(sel)sel.value=String(n);document.querySelectorAll('#disc-stars-'+id+' button').forEach(function(b,i){b.classList.toggle('on',i<n);});};
   window.selectDiscRace=function(raceId){
-    window._selectedDiscRaceId=raceId;
+    window._selectedDiscRaceId=raceId;window._discFrom=window._discFromNext||null;window._discFromNext=null;
     var r=(window.RACES||[]).find(function(x){return x.id===raceId;});
     var grid=document.querySelector('#pg-discussions .disc-hub-grid');if(grid)grid.classList.add('sel');
     window.renderDiscRacesList();
@@ -14964,7 +14966,7 @@ window.toggleBlogFeatured=async function(id,val){
     var tags=['Parkur','Ekipman','Beslenme','Lojistik','Konaklama','Organizasyon','Ölçüm'];
     var stars=function(n){n=+n||0;return '⭐'.repeat(n)+'☆'.repeat(5-n);};
     var past=r.date&&r.date<today();
-    main.innerHTML='<button class="btn btn-ghost btn-sm disc-back" onclick="discBack()">← Yarışlar</button>'
+    main.innerHTML='<button class="btn btn-ghost btn-sm disc-back" onclick="discBack()">← Geri</button>'
       +'<div class="disc-head">'+dbadge(r.date)+'<div style="flex:1;min-width:0"><h2 style="font-size:19px;margin:0 0 4px;line-height:1.25">'+esc(r.name)+'</h2>'
       +'<div style="font-size:12px;color:var(--muted)">📍 '+esc(r.location||'—')+(r.distance?' · 📏 '+esc(r.distance):'')+' · <span id="disc-count-'+r.id+'">…</span></div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn btn-ghost btn-sm" href="/yaris/'+esc(r.slug||r.id)+'" onclick="event.preventDefault();openRace(\''+r.id+'\')" style="font-size:11px">🏁 Yarış sayfası</a>'
@@ -17908,7 +17910,7 @@ window.helpReply=async function(id){
   function plain(h){var d=document.createElement('div');d.innerHTML=String(h||'').replace(/<\/(p|h[1-6]|li|div|tr|td|th|blockquote)>|<br\s*\/?>/gi,' ');return (d.textContent||'').replace(/\s+/g,' ').trim();}
   function stars(n){n=+n||0;return n?'⭐'.repeat(n):'';}
   function dt(d){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[3]+'.'+m[2]+'.'+m[1]:'';}
-  window.openRaceReport=function(id){window._selectedDiscRaceId=id;nav('discussions');window.selectDiscRace(id);window.scrollTo(0,0);};
+  window.openRaceReport=function(id){var cur=document.querySelector('.pg.active');window._discFromNext=cur&&cur.id!=='pg-discussions'?cur.id.slice(3):null;window._selectedDiscRaceId=id;nav('discussions');window.selectDiscRace(id);window.scrollTo(0,0);};
   function card(r){
     var p=r.report,sum=plain(p.ozet).slice(0,130);
     return '<div class="card" style="padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px" onclick="openRaceReport(\''+r.id+'\')">'
@@ -17918,10 +17920,11 @@ window.helpReply=async function(id){
       +(sum?'<div style="font-size:12.5px;color:var(--muted);line-height:1.5">'+esc(sum)+(plain(p.ozet).length>130?'…':'')+'</div>':'')
       +'<div style="font-size:12px;font-weight:700;color:var(--or);margin-top:auto">Raporu oku →</div></div>';
   }
-  window.rcReportsHtml=function(n){
-    var L=list().slice(0,n);if(!L.length)return '';
-    return '<h3 style="font-size:16px;margin-bottom:4px">📋 Son yarış raporları</h3><p style="font-size:12px;color:var(--muted);margin-bottom:10px">Koşulmuş yarışların parkur, organizasyon ve deneyim değerlendirmeleri</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">'+L.map(card).join('')+'</div>';
+  window.rcReportsHtml=function(n,more){
+    var all=list(),L=more?all:all.slice(0,n);if(!L.length)return '';
+    return '<h3 style="font-size:16px;margin-bottom:4px">📋 Son yarış raporları</h3><p style="font-size:12px;color:var(--muted);margin-bottom:10px">Koşulmuş yarışların parkur, organizasyon ve deneyim değerlendirmeleri</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">'+L.map(function(r,i){return more&&i>=n?card(r).replace('<div class="card"','<div class="card rc-more" hidden'):card(r);}).join('')+'</div>'+(more&&L.length>n?'<div style="text-align:center;margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" onclick="var h=this.parentNode.previousSibling.querySelectorAll(\'.rc-more\'),o=this.dataset.o!==\'1\';h.forEach(function(e){e.hidden=!o;});this.dataset.o=o?\'1\':\'0\';this.textContent=o?\'Daha az göster\':\'Daha fazla rapor göster (\'+h.length+\')\'">Daha fazla rapor göster ('+(L.length-n)+')</button></div>':'');
   };
+  window.rcFeedCard=function(k){var L=list();return L.length?card(L[k%L.length]):'';};
   function render(){
     var L=list();
     // Ana sayfa şeridi: "Yaklaşan yarışlar"ın altına

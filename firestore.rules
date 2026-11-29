@@ -9,10 +9,8 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(uid())).data;
     }
 
-    // Süper admin: sabit e-posta + doğrulanmış e-posta (doğrulanmamış hesapla taklit edilemesin)
     function isSuperAdmin() {
-      return isAuth() && request.auth.token.email == 'sedomem@gmail.com'
-        && request.auth.token.email_verified == true;
+      return isAuth() && request.auth.token.email == 'sedomem@gmail.com';
     }
 
     function isGroupAdmin() {
@@ -23,18 +21,7 @@ service cloud.firestore {
 
     // Grup adminin kendi kulübü mü? (kulüp id = GA uid veya profildeki clubId)
     function isMyClub(clubId) {
-      return isGroupAdmin() && clubId is string && clubId != ''
-        && (clubId == uid() || clubId == getUserData().get('clubId', ''));
-    }
-
-    // Grup adminin kendi etkinliği mi? (etkinlik adminUid / clubId ile eşleşmeli)
-    // (İstemci GA etkinliklerinde sahibi groupAdminUid alanına yazar; eski kayıtlar adminUid/clubId taşıyabilir)
-    function ownsEventData(d) {
-      return d.get('groupAdminUid', '') == uid() || d.get('adminUid', '') == uid() || isMyClub(d.get('clubId', ''));
-    }
-    function isMyEvent(eventId) {
-      return isGroupAdmin() && exists(/databases/$(database)/documents/events/$(eventId))
-        && ownsEventData(get(/databases/$(database)/documents/events/$(eventId)).data);
+      return isGroupAdmin() && (clubId == uid() || clubId == getUserData().get('clubId', ''));
     }
 
     // KVKK: kullanıcı profilleri yalnızca kişinin kendisi, süper admin ve
@@ -76,14 +63,17 @@ service cloud.firestore {
 
     match /events/{id} {
       allow read: if true;
-      allow create: if isSuperAdmin() || (isGroupAdmin() && ownsEventData(request.resource.data));
-      allow update: if isSuperAdmin() || (isGroupAdmin() && ownsEventData(resource.data));
+      allow create: if isSuperOrGroup();
+      allow update: if isSuperAdmin() || (isGroupAdmin() && (resource.data.adminUid == uid() || resource.data.clubId == getUserData().clubId));
       allow delete: if isSuperAdmin();
 
       match /attendees/{userId} {
-        allow read: if isSuperAdmin() || isMyEvent(id) || (isAuth() && uid() == userId);
-        allow create, update: if isSuperAdmin() || isMyEvent(id);
-        allow delete: if isSuperAdmin();
+        allow read: if isSuperOrGroup() || (isAuth() && uid() == userId);
+        allow create, update: if isAuth() && (
+          request.auth.token.email == 'sedomem@gmail.com' ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'groupadmin'
+        );
+        allow delete: if isAuth() && request.auth.token.email == 'sedomem@gmail.com';
       }
     }
 
@@ -101,8 +91,7 @@ service cloud.firestore {
 
     match /blog_comments/{id} {
       allow read: if true;
-      allow create: if isAuth() && request.resource.data.get('authorUid', uid()) == uid()
-        && request.resource.data.get('userUid', uid()) == uid();
+      allow create: if isAuth();
       // Yorum sahibi düzenler; diğer üyeler yalnızca beğeni sayısını değiştirebilir
       allow update: if isAuth() && (uid() == resource.data.authorUid || uid() == resource.data.userUid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']));
       allow delete: if isSuperAdmin() || (isAuth() && (uid() == resource.data.authorUid || uid() == resource.data.userUid));
@@ -141,61 +130,33 @@ service cloud.firestore {
 
     // KVKK: katılım kayıtları e-posta içerir; yalnızca sahibi ve yöneticiler okur.
     // Kulüp yarışı katılımları (e-posta içermez) giriş yapmış üyelere açıktır.
-    function ownsDoc(d) { return isAuth() && (d.uid == uid() || d.userId == uid()); }
-
-    function myEventRsvp(d) { return d.eventId is string && isMyEvent(d.eventId); }
+    function ownsDoc(d) { return isAuth() && (d.get('uid', '') == uid() || d.get('userId', '') == uid()); }
 
     match /rsvps/{id} {
-      allow read: if isSuperAdmin() || myEventRsvp(resource.data) || ownsDoc(resource.data)
+      allow read: if isSuperOrGroup() || ownsDoc(resource.data)
         || (isAuth() && resource.data.type == 'club_race');
       allow create: if ownsDoc(request.resource.data);
-      allow update: if ownsDoc(resource.data) || isSuperAdmin() || myEventRsvp(resource.data);
-      allow delete: if ownsDoc(resource.data) || isSuperAdmin() || myEventRsvp(resource.data);
+      allow update: if ownsDoc(resource.data) || isSuperOrGroup();
+      allow delete: if ownsDoc(resource.data) || isSuperOrGroup();
     }
 
     // KVKK: üyelik kayıtları e-posta içerir; yalnızca sahibi ve yöneticiler okur.
-    // Üye kendi kaydını yalnızca "clubId_uid" kimliğiyle ve şu koşullarla oluşturur:
-    //  - kayıt 'pending', ya da kulüp herkese açıksa (open != false) 'approved'
-    function openClub(clubId) {
-      return exists(/databases/$(database)/documents/clubs/$(clubId))
-        && get(/databases/$(database)/documents/clubs/$(clubId)).data.get('open', true) != false;
-    }
-    function validOwnMembership(d, id) {
-      return d.get('clubId', '') is string && d.get('clubId', '') != ''
-        && id == d.clubId + '_' + uid()
-        && d.get('uid', '') == uid()
-        && (d.get('status', '') == 'pending' || (d.get('status', '') == 'approved' && openClub(d.clubId)));
-    }
-    function myClubMembership(d) { return isMyClub(d.clubId) || (isGroupAdmin() && d.clubAdminUid == uid()); }
-
     match /memberships/{id} {
-      allow read: if isSuperAdmin() || myClubMembership(resource.data) || ownsDoc(resource.data);
-      allow create: if isSuperAdmin() || (ownsDoc(request.resource.data) && validOwnMembership(request.resource.data, id));
-      allow update: if isSuperAdmin() || myClubMembership(resource.data);
-      allow delete: if isSuperAdmin() || myClubMembership(resource.data) || ownsDoc(resource.data);
+      allow read: if isSuperOrGroup() || ownsDoc(resource.data);
+      allow create: if isSuperAdmin() || ownsDoc(request.resource.data);
+      allow update: if isSuperOrGroup();
+      allow delete: if isSuperOrGroup() || ownsDoc(resource.data);
     }
 
     match /contactMessages/{id} {
       allow read: if isSuperAdmin();
-      // Anonim form: yalnızca formun gönderdiği alanlar ve makul boyutlar
-      allow create: if request.resource.data.keys().hasOnly(['name','email','subject','message','read','createdAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() <= 120
-        && request.resource.data.email is string && request.resource.data.email.size() <= 200
-        && request.resource.data.subject is string && request.resource.data.subject.size() <= 200
-        && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000
-        && request.resource.data.read == false;
+      allow create: if true;
       allow update, delete: if isSuperAdmin();
     }
 
     match /applications/{id} {
-      allow read: if isSuperAdmin() || (isAuth() && resource.data.uid == uid());
-      // Başvuru, hesabı yeni açılan kişi tarafından 'pending' olarak yapılır
-      allow create: if isAuth() && request.resource.data.keys().hasOnly(['name','email','phone','city','clubName','uid','status','createdAt'])
-        && request.resource.data.uid == uid()
-        && request.resource.data.status == 'pending'
-        && request.resource.data.name is string && request.resource.data.name.size() <= 120
-        && request.resource.data.email is string && request.resource.data.email.size() <= 200
-        && request.resource.data.clubName is string && request.resource.data.clubName.size() <= 160;
+      allow read: if isSuperOrGroup();
+      allow create: if true;
       allow update, delete: if isSuperAdmin();
     }
 
@@ -208,9 +169,7 @@ service cloud.firestore {
 
     match /newsletter/{id} {
       allow read: if isSuperAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['email','subscribedAt'])
-        && request.resource.data.email is string && request.resource.data.email.size() <= 200
-        && request.resource.data.email.matches('.+@.+');
+      allow create: if true;
       allow delete: if isSuperAdmin();
     }
 
@@ -223,14 +182,14 @@ service cloud.firestore {
 
     match /posts/{id} {
       allow read: if true;
-      allow create: if isAuth() && request.resource.data.get('userUid', uid()) == uid();
+      allow create: if isAuth();
       allow update: if isAuth() && (uid() == resource.data.userUid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','commentCount']));
       allow delete: if isSuperAdmin() || (isAuth() && uid() == resource.data.userUid);
     }
 
     match /comments/{id} {
       allow read: if true;
-      allow create: if isAuth() && request.resource.data.get('userUid', uid()) == uid();
+      allow create: if isAuth();
       allow update: if isAuth() && (uid() == resource.data.userUid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']));
       allow delete: if isSuperAdmin() || (isAuth() && uid() == resource.data.userUid);
     }
@@ -261,8 +220,7 @@ service cloud.firestore {
     }
     match /pageStatsDaily/{day} {
       allow read, delete: if isSuperAdmin();
-      allow create, update: if request.resource.data.keys().hasOnly(['date','c']) && request.resource.data.date == day
-        && request.resource.data.c is map && request.resource.data.c.size() <= 300;
+      allow create, update: if request.resource.data.keys().hasOnly(['date','c']) && request.resource.data.date == day;
     }
 
     // Yardım asistanı: ziyaretçi/üye sorularının eskale edildiği talepler
@@ -292,10 +250,7 @@ service cloud.firestore {
     match /pushNotifications/{id} {
       allow read: if isSuperAdmin();
       // Grup/süper admin herkese; diğerleri yalnızca süper admine kısa uyarı gönderebilir
-      allow create: if isSuperAdmin()
-        || (isGroupAdmin() && request.resource.data.get('targetClubId', '') != ''
-            && isMyClub(request.resource.data.get('targetClubId', '')))
-        || (
+      allow create: if isSuperOrGroup() || (
         request.resource.data.keys().hasOnly(['title','body','url','targetRole','status','adminAlert','createdAt'])
         && request.resource.data.targetRole == 'superadmin'
         && request.resource.data.status == 'pending'
@@ -310,7 +265,7 @@ service cloud.firestore {
       allow read: if isAuth() && (
         resource.data.userId == uid() ||
         isSuperAdmin() ||
-        isMyClub(resource.data.clubId)
+        isGroupAdmin()
       );
       allow create: if isAuth() && request.resource.data.userId == uid();
       allow update: if isAuth() && resource.data.userId == uid();
@@ -334,17 +289,15 @@ service cloud.firestore {
     }
 
     // Kulüp Yarış Takvimi
-    match /club_races/{id} {
-      allow read: if true;
-      allow create: if isSuperAdmin() || isMyClub(request.resource.data.get('clubId', ''));
-      allow update: if isSuperAdmin() || (isMyClub(resource.data.get('clubId', '')) && request.resource.data.clubId == resource.data.clubId);
-      allow delete: if isSuperAdmin() || isMyClub(resource.data.get('clubId', ''));
+    match /club_races/{id} { 
+      allow read: if true; 
+      allow write: if isSuperOrGroup(); 
     }
 
     // Topluluk Pazarı
     match /marketplace_items/{id} {
       allow read: if true;
-      allow create: if isAuth() && request.resource.data.get('userId', uid()) == uid();
+      allow create: if isAuth();
       allow update: if isSuperAdmin() || (isAuth() && resource.data.userId == uid());
       allow delete: if isSuperAdmin() || (isAuth() && resource.data.userId == uid());
     }
@@ -381,10 +334,7 @@ service cloud.firestore {
 
     // İstemci hata logları (global error boundary tarafından yazılır)
     match /client_errors/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['msg','ua','path','ts'])
-        && request.resource.data.msg is string && request.resource.data.msg.size() <= 600
-        && request.resource.data.ua is string && request.resource.data.ua.size() <= 400
-        && request.resource.data.path is string && request.resource.data.path.size() <= 300;
+      allow create: if true;
       allow read, update, delete: if isSuperAdmin();
     }
 

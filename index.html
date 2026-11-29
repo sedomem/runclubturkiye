@@ -18184,14 +18184,23 @@ window.helpReply=async function(id){
       for(var i=0;i<6;i++){var rad=330+i*62;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.lineWidth=40;ctx.strokeStyle=th==='orange'?'rgba(255,255,255,'+(0.10-i*0.012)+')':'rgba(232,98,42,'+(0.22-i*0.03)+')';ctx.stroke();}
       ctx.restore();}
     var X=84,CW=W-2*X,y,muted=th==='orange'?'rgba(255,255,255,.85)':'rgba(255,255,255,.68)',acc=th==='orange'?'#121010':OR;
-    var ly=story?150:70;if(lg){var lw=400,lh=lw*lg.height/lg.width;ctx.drawImage(lg,X,ly,lw,lh);}
-    // rozetler
-    y=story?340:210;var px=X;
-    px+=K.pill(ctx,px,y,'KULÜP ETKİNLİĞİ',acc,'#fff')+16;
-    if(e.cat&&px<W-300)K.pill(ctx,px,y,String(e.cat).toLocaleUpperCase('tr-TR'),'rgba(255,255,255,.16)','#fff');
-    // kulüp adı
-    y+=story?130:112;
-    if(e.clubName){ctx.font='800 40px Inter, sans-serif';ctx.fillStyle=muted;var cn=K.wrap(ctx,String(e.clubName),CW,1)[0];ctx.fillText(cn,X,y);y+=story?30:20;}
+    // ── Kulüp kimliği (ön planda): logo + ad
+    var cs=story?200:150,cy0=story?130:64,cxl=X;
+    ctx.save();ctx.beginPath();ctx.arc(cxl+cs/2,cy0+cs/2,cs/2,0,Math.PI*2);ctx.closePath();
+    ctx.fillStyle='#fff';ctx.fill();ctx.clip();
+    if(o.clubLogo){var li=o.clubLogo,ls=Math.max(cs/li.width,cs/li.height),lw2=li.width*ls,lh2=li.height*ls;ctx.drawImage(li,cxl+(cs-lw2)/2,cy0+(cs-lh2)/2,lw2,lh2);}
+    else{ctx.fillStyle=acc;ctx.fillRect(cxl,cy0,cs,cs);ctx.font='900 '+Math.round(cs*0.48)+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(e.clubName||'K').trim().charAt(0).toLocaleUpperCase('tr-TR'),cxl+cs/2,cy0+cs/2+4);ctx.textAlign='left';ctx.textBaseline='alphabetic';}
+    ctx.restore();
+    ctx.beginPath();ctx.arc(cxl+cs/2,cy0+cs/2,cs/2,0,Math.PI*2);ctx.lineWidth=6;ctx.strokeStyle=th==='orange'?'rgba(255,255,255,.9)':OR;ctx.stroke();
+    var nx=cxl+cs+34,nw=W-X-nx,cn=String(e.clubName||'Kulüp');
+    var nfs=story?66:56,nl;while(true){ctx.font='900 '+nfs+'px Archivo, sans-serif';nl=K.wrap(ctx,cn,nw,2);if(nl.every(function(l){return ctx.measureText(l).width<=nw;})||nfs<=34)break;nfs-=4;}
+    var nh=nl.length*nfs*1.02,ny=cy0+cs/2-nh/2+nfs*0.82;
+    ctx.font='800 26px Inter, sans-serif';K.sp(ctx,'5px');ctx.fillStyle=th==='orange'?'#121010':OR;ctx.fillText('KULÜP ETKİNLİĞİ',nx,ny-nfs*0.92);K.sp(ctx,'0px');
+    ctx.font='900 '+nfs+'px Archivo, sans-serif';ctx.fillStyle='#fff';nl.forEach(function(l,i){ctx.fillText(l,nx,ny+i*nfs*1.02);});
+    // kategori rozeti
+    y=cy0+cs+(story?70:44);
+    if(e.cat){K.pill(ctx,X,y,String(e.cat).toLocaleUpperCase('tr-TR'),'rgba(255,255,255,.16)','#fff');y+=story?60:52;}
+    else y+=story?10:4;
     // başlık
     ctx.fillStyle='#fff';var name=String(e.title||'Etkinlik').toLocaleUpperCase('tr-TR'),fs=story?108:92,lines;
     while(true){ctx.font='900 '+fs+'px Archivo, sans-serif';lines=K.wrap(ctx,name,CW,story?3:2);if((lines.length<=2||fs<=76)&&lines.every(function(l){return ctx.measureText(l).width<=CW;}))break;fs-=6;if(fs<58)break;}
@@ -18222,13 +18231,28 @@ window.helpReply=async function(id){
     var dl=dParts(e.deadline);
     if(dl&&story){ctx.font='700 36px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText('Son kayıt: '+dl.g+' '+dl.ay+' '+dl.yil,X,sy+230);}
     // alt bilgi
-    if(story){var fy=1735;
-      ctx.fillStyle=th==='orange'?'rgba(255,255,255,.35)':'rgba(255,255,255,.16)';ctx.fillRect(X,fy-62,CW,3);
-      ctx.font='900 40px Archivo, sans-serif';ctx.fillStyle=th==='orange'?'#fff':OR;ctx.fillText('Kayıt: runclubturkiye.com',X,fy);
-      ctx.font='700 30px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText('#RunClubTürkiye',W-X,fy-2);ctx.textAlign='left';}
-    else{ctx.font='900 34px Archivo, sans-serif';ctx.fillStyle=th==='orange'?'#fff':OR;ctx.textAlign='right';ctx.fillText('Kayıt: runclubturkiye.com',W-X,H-70);ctx.textAlign='left';}
+    // alt bilgi: RunClub logosu küçük ve sade
+    var fy=story?1760:H-64;
+    ctx.fillStyle=th==='orange'?'rgba(255,255,255,.3)':'rgba(255,255,255,.12)';ctx.fillRect(X,fy-(story?64:54),CW,2);
+    if(lg){ctx.save();ctx.globalAlpha=.8;var flw=story?210:180,flh=flw*lg.height/lg.width;ctx.drawImage(lg,X,fy-flh+4,flw,flh);ctx.restore();}
+    ctx.font='700 '+(story?30:26)+'px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText('Kayıt: runclubturkiye.com',W-X,fy);ctx.textAlign='left';
   }
   window.evDrawCard=draw;
+
+  // Kulüp logosu: kulüp belgesinden, aynı-kaynak aktarıcı (/api/img) üzerinden
+  var LOGOS={};
+  function clubLogo(e){
+    var cid=e.clubId||e.groupAdminUid||'';if(!cid)return Promise.resolve(null);
+    if(LOGOS[cid]!==undefined)return LOGOS[cid];
+    LOGOS[cid]=(async function(){
+      var fb=window._fb;var s=await fb.getDoc(fb.doc(fb.db,'clubs',cid));if(!s.exists())return null;
+      var d=s.data();if(!e.clubName&&(d.name||d.clubName))e.clubName=d.name||d.clubName;
+      var u=d.logoUrl||'';if(!u)return null;
+      var src=u.indexOf('https://firebasestorage.googleapis.com/')===0?'/api/img?u='+encodeURIComponent(u):u;
+      return await new Promise(function(res){var im=new Image();im.crossOrigin='anonymous';im.onload=function(){res(im);};im.onerror=function(){res(null);};im.src=src;setTimeout(function(){res(null);},6000);});
+    })().catch(function(){return null;});
+    return LOGOS[cid];
+  }
 
   var ST={};
   function text(e){var dp=dParts(e.date);
@@ -18244,7 +18268,8 @@ window.helpReply=async function(id){
     var e=evOrId;
     if(typeof evOrId==='string'){try{var fb=window._fb;var s=await fb.getDoc(fb.doc(fb.db,'events',evOrId));if(!s.exists()){T('Etkinlik bulunamadı','err');return;}e=Object.assign({id:s.id},s.data());}catch(err){T('Etkinlik yüklenemedi: '+err.message,'err');return;}}
     if(!e)return;
-    ST={e:e,fmt:'story',theme:'night',img:null};
+    ST={e:e,fmt:'story',theme:'night',img:null,clubLogo:null};
+    try{ST.clubLogo=await clubLogo(e);}catch(_){}
     var old=document.getElementById('evs');if(old)old.remove();
     var canFiles=false;try{canFiles=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'t.png',{type:'image/png'})]}));}catch(_){}
     var ov=document.createElement('div');ov.id='evs';ov.className='rrs-ov';

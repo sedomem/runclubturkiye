@@ -15899,7 +15899,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--or);box-shadow:0 0 0 
 #pg-home>*{order:50}
 #pg-home>#h26{order:1}#pg-home>#ticker-wrap{order:2}#pg-home>#h26-feat{order:3}
 #pg-home>#hero-banner{order:3}
-#pg-home>.h26-ord-races{order:4}
+#pg-home>.h26-ord-races{order:4}#pg-home>#home-reports-sec{order:5}
 #pg-home>.h26-ord-events{order:5}#pg-home>.h26-ord-clubs{order:6}#pg-home>#ig26{order:7}#pg-home>.h26-ord-firsat{order:8}#pg-home>.h26-ord-blog{order:9}
 #pg-home>.how-section{order:10}#pg-home>.social-proof-sec{order:11}#pg-home>.h26-ord-sponsor{order:12}#pg-home>#home-footer-cta{order:13}
 #hero-cta-bar,#pg-home>.impact-bar{display:none!important}
@@ -17929,7 +17929,7 @@ window.helpReply=async function(id){
     if(!L.length){if(sec)sec.remove();}
     else if(anchor){
       if(!sec){sec=document.createElement('div');sec.id='home-reports-sec';sec.className='sec';anchor.parentNode.insertBefore(sec,anchor);}
-      sec.innerHTML='<div class="container"><div class="sec-head"><h2>Yarış raporları<span class="sec-sub">Koşulmuş yarışların parkur ve organizasyon değerlendirmeleri</span></h2><button class="btn btn-ghost btn-sm" onclick="nav(\'discussions\')">Tümü →</button></div><div class="grid g4" id="home-reports">'+L.slice(0,4).map(card).join('')+'</div></div><div class="sec-sep"></div>';
+      sec.innerHTML='<div class="container"><div class="sec-head"><h2>Yarış raporları<span class="sec-sub">Koşulmuş yarışların parkur ve organizasyon değerlendirmeleri</span></h2><button class="btn btn-ghost btn-sm" onclick="nav(\'discussions\')">Tümü →</button></div><div class="grid g4" id="home-reports">'+L.slice(0,4).map(card).join('')+'</div></div>';
     }
     // Topluluk kenar çubuğu
     var sb=document.getElementById('comm-top-reports');

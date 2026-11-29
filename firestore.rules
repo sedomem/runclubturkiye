@@ -177,13 +177,25 @@ service cloud.firestore {
 
     match /contactMessages/{id} {
       allow read: if isSuperAdmin();
-      allow create: if true;
+      // Anonim form: yalnızca formun gönderdiği alanlar ve makul boyutlar
+      allow create: if request.resource.data.keys().hasOnly(['name','email','subject','message','read','createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.subject is string && request.resource.data.subject.size() <= 200
+        && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000
+        && request.resource.data.read == false;
       allow update, delete: if isSuperAdmin();
     }
 
     match /applications/{id} {
-      allow read: if isSuperOrGroup();
-      allow create: if true;
+      allow read: if isSuperAdmin() || (isAuth() && resource.data.get('uid', '') == uid());
+      // Başvuru, hesabı yeni açılan kişi tarafından 'pending' olarak yapılır
+      allow create: if isAuth() && request.resource.data.keys().hasOnly(['name','email','phone','city','clubName','uid','status','createdAt'])
+        && request.resource.data.get('uid', '') == uid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.clubName is string && request.resource.data.clubName.size() <= 160;
       allow update, delete: if isSuperAdmin();
     }
 
@@ -196,7 +208,9 @@ service cloud.firestore {
 
     match /newsletter/{id} {
       allow read: if isSuperAdmin();
-      allow create: if true;
+      allow create: if request.resource.data.keys().hasOnly(['email','subscribedAt'])
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.email.matches('.+@.+');
       allow delete: if isSuperAdmin();
     }
 
@@ -247,7 +261,8 @@ service cloud.firestore {
     }
     match /pageStatsDaily/{day} {
       allow read, delete: if isSuperAdmin();
-      allow create, update: if request.resource.data.keys().hasOnly(['date','c']) && request.resource.data.date == day;
+      allow create, update: if request.resource.data.keys().hasOnly(['date','c']) && request.resource.data.date == day
+        && request.resource.data.c is map && request.resource.data.c.size() <= 300;
     }
 
     // Yardım asistanı: ziyaretçi/üye sorularının eskale edildiği talepler
@@ -366,7 +381,10 @@ service cloud.firestore {
 
     // İstemci hata logları (global error boundary tarafından yazılır)
     match /client_errors/{id} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().hasOnly(['msg','ua','path','ts'])
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 600
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 400
+        && request.resource.data.path is string && request.resource.data.path.size() <= 300;
       allow read, update, delete: if isSuperAdmin();
     }
 

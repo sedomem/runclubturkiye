@@ -131,3 +131,25 @@ test('Regresyon: üye kendi RSVP kaydını oluşturur/siler, başkasınınkini s
   await assertSucceeds(deleteDoc(doc(ctx.u2(), 'rsvps/e1_u2')));
   await assertFails(deleteDoc(doc(ctx.u2(), 'rsvps/e1_u1')));
 });
+
+// ── S7: anonim yazma yüzeyleri ──
+test('S7: iletişim formu yalnızca beklenen alanlarla ve boyutla yazılır', async () => {
+  const ok = { name: 'A', email: 'a@x.com', subject: 's', message: 'm', read: false, createdAt: 1 };
+  await assertSucceeds(addDoc(collection(ctx.anon(), 'contactMessages'), ok));
+  await assertFails(addDoc(collection(ctx.anon(), 'contactMessages'), { ...ok, extra: 1 }));
+  await assertFails(addDoc(collection(ctx.anon(), 'contactMessages'), { ...ok, message: 'x'.repeat(5001) }));
+  await assertFails(addDoc(collection(ctx.anon(), 'contactMessages'), { ...ok, read: true }));
+});
+test('S7: kulüp başvurusu yalnızca giriş yapmış, kendi uid\'siyle ve pending olarak', async () => {
+  const a = { name: 'A', email: 'a@x.com', phone: '1', city: 'İzmir', clubName: 'K', uid: 'u1', status: 'pending', createdAt: 1 };
+  await assertSucceeds(addDoc(collection(ctx.u1(), 'applications'), a));
+  await assertFails(addDoc(collection(ctx.anon(), 'applications'), a));
+  await assertFails(addDoc(collection(ctx.u1(), 'applications'), { ...a, status: 'approved' }));
+  await assertFails(addDoc(collection(ctx.u1(), 'applications'), { ...a, uid: 'u2' }));
+});
+test('S7: bülten ve hata günlüğü', async () => {
+  await assertSucceeds(setDoc(doc(ctx.anon(), 'newsletter/a_x_com'), { email: 'a@x.com', subscribedAt: 1 }));
+  await assertFails(setDoc(doc(ctx.anon(), 'newsletter/b'), { email: 'yok', subscribedAt: 1 }));
+  await assertSucceeds(addDoc(collection(ctx.anon(), 'client_errors'), { msg: 'e', ua: 'u', path: '/', ts: 1 }));
+  await assertFails(addDoc(collection(ctx.anon(), 'client_errors'), { msg: 'x'.repeat(601), ua: 'u', path: '/', ts: 1 }));
+});

@@ -18,7 +18,7 @@ Durum anahtarı: DONE (kodda yapıldı) · DONE-UNTESTED (yapıldı, bu ortamda 
 | B5 | `viewport` meta çift | Tekrar kaldırıldı | `index.html` | DONE |
 | B4 | chart.js render bloke | Zaten `defer` idi (audit hatalıydı, düzeltildi); `html5-qrcode` body sonunda, dokunulmadı | — | DONE (yanlış alarm) |
 | S6 | Kullanıcı `clubId`'sini değiştirebilir | Kural değişikliği yapılmadı: istemci üyelikte bu alanı meşru olarak yazıyor. Terfi sırasında (`role:'groupadmin'`, `index.html` ~4507/11174) `clubId` süper admin tarafından açıkça ayarlanmalı | — | NOT STARTED |
-| S7 | Anonim yazma yüzeyleri (`contactMessages`, `applications`, `newsletter`, `client_errors`, `pageStatsDaily`) | Alan whitelist'i ve boyut sınırı, formların gönderdiği alanlar tek tek doğrulanmadan eklenirse form bozulabilir | — | NOT STARTED |
+| S7 | Anonim yazma yüzeyleri sınırsızdı | `contactMessages`, `applications` (artık giriş şart, `pending`, kendi uid'si), `newsletter`, `client_errors`, `pageStatsDaily` için alan whitelist'i ve boyut sınırı; formların gerçek payload'larına göre yazıldı | `firestore.rules` | DONE-UNTESTED |
 | B6/B9 | Mükerrer Cloud Functions ve kullanılmayan dosyalar | Canlı sürüm doğrulanmadan silinmedi | — | NOT STARTED |
 | B8 | `subadmin/admin` rol uyumsuzluğu | İncelenmedi | — | NOT STARTED |
 | B12 | Test altyapısı yok | `package.json`, `tests/syntax.test.js`, `tests/firestore.rules.test.js` eklendi | `tests/` | DONE |

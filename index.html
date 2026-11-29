@@ -18307,7 +18307,7 @@ window.helpReply=async function(id){
       ctx.font='800 32px Inter, sans-serif';K.sp(ctx,'6px');ctx.fillStyle=acc;ctx.fillText('TARİH',X,by);K.sp(ctx,'0px');
       var big=dp.g+' '+dp.ay.toLocaleUpperCase('tr-TR');var bf=K.fitFont(ctx,big,'900','Archivo, sans-serif',story?190:150,90,CW);
       ctx.font='900 '+bf+'px Archivo, sans-serif';ctx.fillStyle='#fff';var bty=by+18+bf*0.76;ctx.fillText(big,X-4,bty);
-      ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;var sub=[dp.gun,e.time||'',e.city||''].filter(Boolean).join(' · ');ctx.fillText(K.wrap(ctx,sub,CW,1)[0],X,bty+(story?74:62));
+      ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;var sub=[dp.gun,e.kind==='training'?'':(e.time||''),e.city||''].filter(Boolean).join(' · ');ctx.fillText(K.wrap(ctx,sub,CW,1)[0],X,bty+(story?74:62));
       by=bty+(story?74:62);
     }else if(e.city){ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText(e.city,X,by);}
     // istatistikler

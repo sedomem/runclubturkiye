@@ -3067,6 +3067,31 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <!-- YARDIM ASİSTANI -->
 <button id="help-fab" onclick="toggleHelpPanel()" aria-label="Yardım">💬</button>
 <script>
+/* Yönetim tablolarına kart etiketi ekle: başlık metni → her hücrenin data-label'ı */
+(function(){
+  function label(t){
+    if(t.dataset.rcDone==='1'&&t.dataset.rcRows==String(t.rows.length))return;
+    var ths=t.tHead?[].map.call(t.tHead.rows[0]?t.tHead.rows[0].cells:[],function(h){return h.textContent.replace(/\s+/g,' ').trim();}):[];
+    if(ths.length<3)return;
+    t.classList.add('rc-cards');
+    [].forEach.call(t.tBodies,function(tb){[].forEach.call(tb.rows,function(r){
+      if(r.cells.length===1&&ths.length>1){r.classList.add('rc-msg');return;}
+      [].forEach.call(r.cells,function(c,i){
+        var l=ths[i]||'';c.setAttribute('data-label',l);
+        var txt=c.textContent.replace(/\s+/g,'');
+        if(c.querySelector('button,a.btn,select')&&(!txt||/işlem|aksiyon|^$/i.test(l)||c.classList.contains('action-btns')))c.classList.add('rc-act');
+        if(i>0&&(txt===''||txt==='—'||txt==='-')&&!c.querySelector('button,img,input,select'))c.classList.add('rc-empty');else c.classList.remove('rc-empty');
+      });
+    });});
+    t.dataset.rcDone='1';t.dataset.rcRows=String(t.rows.length);
+  }
+  function scan(){['pg-admin','pg-panel'].forEach(function(id){var r=document.getElementById(id);if(r)[].forEach.call(r.querySelectorAll('table'),label);});}
+  var pending=false;function q(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;scan();});}
+  function start(){['pg-admin','pg-panel'].forEach(function(id){var r=document.getElementById(id);if(r)new MutationObserver(q).observe(r,{childList:true,subtree:true});});scan();}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<script>
 /* Mobilde yardım düğmesi kaydırırken içeriğin üstünde durmasın: aşağı kaydırırken gizlen, durunca/yukarı kaydırınca geri gel */
 (function(){var f=document.getElementById('help-fab');if(!f)return;var last=window.scrollY,t=null;
   window.addEventListener('scroll',function(){if(window.innerWidth>768){f.classList.remove('rc-away');return;}
@@ -16048,6 +16073,29 @@ input:focus,select:focus,textarea:focus{border-color:var(--or);box-shadow:0 0 0 
 }
 /* Menü düğmesi: orta çizgi düğmenin kenarına taşıyordu */
 #master-hamburger{padding:0 11px!important}
+/* Yönetim panelleri: tablolar mobilde kart görünümü (etiketler JS ile başlıktan alınır) */
+@media(max-width:768px){
+  #pg-admin table.rc-cards,#pg-panel table.rc-cards{min-width:0!important;width:100%!important;border:0!important;font-size:13px}
+  #pg-admin table.rc-cards thead,#pg-panel table.rc-cards thead{display:none}
+  #pg-admin table.rc-cards tbody,#pg-panel table.rc-cards tbody{display:block}
+  #pg-admin table.rc-cards tr,#pg-panel table.rc-cards tr{display:block;background:var(--card);border:1.5px solid var(--border);border-radius:14px;padding:10px 14px;margin:0 0 10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  #pg-admin table.rc-cards td,#pg-panel table.rc-cards td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0!important;border:0!important;border-bottom:1px dashed var(--border)!important;text-align:right;white-space:normal!important;word-break:break-word;min-width:0}
+  #pg-admin table.rc-cards td:last-child,#pg-panel table.rc-cards td:last-child{border-bottom:0!important}
+  #pg-admin table.rc-cards td::before,#pg-panel table.rc-cards td::before{content:attr(data-label);flex:0 0 38%;max-width:38%;text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  #pg-admin table.rc-cards td[data-label=""]::before,#pg-panel table.rc-cards td[data-label=""]::before{display:none}
+  #pg-admin table.rc-cards td:first-child,#pg-panel table.rc-cards td:first-child{justify-content:flex-start;text-align:left;font-size:14.5px;font-weight:700;padding-top:2px!important;border-bottom:1px solid var(--border)!important}
+  #pg-admin table.rc-cards td:first-child::before,#pg-panel table.rc-cards td:first-child::before{display:none}
+  #pg-admin table.rc-cards td.rc-act,#pg-panel table.rc-cards td.rc-act{justify-content:flex-end;flex-wrap:wrap;padding-top:10px!important}
+  #pg-admin table.rc-cards td.rc-act::before,#pg-panel table.rc-cards td.rc-act::before{display:none}
+  #pg-admin table.rc-cards td.rc-empty,#pg-panel table.rc-cards td.rc-empty{display:none}
+  #pg-admin table.rc-cards tr.rc-msg td,#pg-panel table.rc-cards tr.rc-msg td{justify-content:center;text-align:center;font-weight:500;border:0!important}
+  #pg-admin table.rc-cards tr.rc-msg td::before,#pg-panel table.rc-cards tr.rc-msg td::before{display:none}
+  #pg-admin .admin-main,#pg-panel .admin-main,#admin-main{overflow-x:visible!important}
+  #pg-admin table.rc-cards tr,#pg-panel table.rc-cards tr{display:flex!important;flex-wrap:wrap;align-items:center}
+  #pg-admin table.rc-cards td,#pg-panel table.rc-cards td{flex:1 1 100%}
+  #pg-admin table.rc-cards td.rc-act,#pg-panel table.rc-cards td.rc-act{flex-direction:row!important;gap:8px!important;border-bottom:0!important}
+  #pg-admin table.rc-cards td.rc-act>*,#pg-panel table.rc-cards td.rc-act>*{margin:0!important;width:auto!important}
+}
 /* Yönetim panelleri (süper admin + grup admin): mobilde menü 3 sütunlu ızgara olup ekranı kaplıyordu →
    tek satır, yana kaydırılan, üstte sabit sekme şeridi */
 @media(max-width:768px){

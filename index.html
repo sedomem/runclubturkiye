@@ -9769,7 +9769,7 @@ function renderAdminSection(sec){
     users:`<h2 style="margin-bottom:18px">👥 Kullanıcılar</h2><div id="admin-users-content"><div class="spinner" style="margin:20px auto"></div></div>`,
     newsletter:`<h2 style="margin-bottom:18px">📬 Haberdar Ol</h2><div style="display:flex;gap:10px;margin-bottom:16px"><button class="btn btn-or btn-sm" onclick="loadNewsletterList()">🔄 Yenile</button><button class="btn btn-green btn-sm" onclick="exportNewsletterExcel()">⬇ CSV İndir</button></div><div id="newsletter-list"><div class="spinner" style="margin:20px auto"></div></div>`,
     messages:`<h2 style="margin-bottom:18px">✉️ Mesajlar</h2><div id="admin-messages-list"><div class="spinner" style="margin:20px auto"></div></div>`,
-    chat:`<h2 style="margin-bottom:18px">💬 Mesajlaşma</h2><div style="display:flex;flex-direction:column;height:400px"><div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg3);border-radius:8px;margin-bottom:10px" id="chat-messages-admin"></div><div style="display:flex;gap:8px"><input type="text" id="chat-input-admin" placeholder="Mesaj yaz..." onkeypress="if(event.key==='Enter')sendChatMessage('admin')"/><button class="btn btn-or btn-sm" onclick="sendChatMessage('admin')">Gönder</button></div></div>`,
+    chat:`<h2 style="margin-bottom:18px">💬 Grup Admin Mesajları</h2><div id="sa-chat-root"><div class="spinner" style="margin:20px auto"></div></div>`,
     applications:`<h2 style="margin-bottom:18px">📋 Başvurular</h2><div id="admin-applications-list"><div class="spinner" style="margin:20px auto"></div></div>`,
     help:`<h2 style="margin-bottom:18px">🆘 Yardım Mesajları</h2><p style="font-size:12px;color:var(--muted);margin-bottom:14px">Yardım asistanının cevap veremediği sorular burada listelenir.</p><div id="admin-help-list"><div class="spinner" style="margin:20px auto"></div></div>`,
   };
@@ -10484,7 +10484,7 @@ function renderGroupSection(sec){
   if(sec==='club_races')setTimeout(gLoadClubRaces,100);
   if(sec==='members')setTimeout(gLoadMembers,100);
   if(sec==='announcements')setTimeout(gLoadAnnouncements,100);
-  if(sec==='chat')setTimeout(gLoadChat,200);
+  if(sec==='chat')setTimeout(()=>(window.gLoadChatV2||gLoadChat)(),200);
   if(sec==='applications')setTimeout(gLoadApplications,100);
   if(sec==='performances'){
     // Grup admin'in clubId'sini memberships veya CU'dan al
@@ -10721,7 +10721,7 @@ async function gLoadEvents(){
     let html='<table><thead><tr><th>Etkinlik</th><th>Tarih</th><th>Şehir</th><th>Kapasite</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>';
     events.forEach(e=>{
       const titleSafe=e.title.replace(/'/g,"\'");
-      html+=`<tr><td><b>${e.title}</b><br><span style="font-size:10px;color:var(--muted)">${e.cat}</span></td><td>${e.date||'—'}</td><td>${e.city||'—'}</td><td>${e.cap||'—'}</td><td>${badge(e.status)}</td><td class="action-btns"><button class="btn btn-ghost btn-sm" onclick="gEditEvent('${e.id}')" title="Düzenle">✏️</button><button class="btn btn-ghost btn-sm" onclick="gLoadEventAttendees('${e.id}','${titleSafe}')" title="Katılanları gör">👥</button><button class="btn btn-red btn-sm" onclick="gDeleteEvent('${e.id}')">🗑</button></td></tr>`;
+      html+=`<tr><td><b>${e.title}</b><br><span style="font-size:10px;color:var(--muted)">${e.cat}</span></td><td>${e.date||'—'}</td><td>${e.city||'—'}</td><td>${e.cap||'—'}</td><td>${badge(e.status)}</td><td class="action-btns"><button class="btn btn-ghost btn-sm" onclick="evShareCard&&evShareCard('${e.id}')" title="Sosyal medya kartı">📲</button><button class="btn btn-ghost btn-sm" onclick="gEditEvent('${e.id}')" title="Düzenle">✏️</button><button class="btn btn-ghost btn-sm" onclick="gLoadEventAttendees('${e.id}','${titleSafe}')" title="Katılanları gör">👥</button><button class="btn btn-red btn-sm" onclick="gDeleteEvent('${e.id}')">🗑</button></td></tr>`;
     });
     el.innerHTML=html+'</tbody></table>';
   }catch(e){el.innerHTML=`<p style="color:var(--muted)">Yüklenemedi: ${e.message}</p>`;}
@@ -17174,6 +17174,7 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
     else{ctx.font='900 34px Archivo, sans-serif';ctx.fillStyle=th==='orange'?'#fff':OR;ctx.textAlign='right';ctx.fillText('runclubturkiye.com',W-X,o.showName?H-100:H-70);ctx.textAlign='left';}
   }
   window.rrDrawCard=drawCard;
+  window.rrKit={fonts:fonts,logo:logo,fitFont:fitFont,wrap:wrap,rrect:rrect,sp:sp,pill:pill,trDate:trDate,esc:esc};
 
   var ST={};
   function shareText(r){return '🏅 '+(r.raceName||'Yarış')+' tamamlandı!\n'+[r._km?kmTxt(r._km)+' km':'',r._sec?'⏱ '+fmtT(r._sec):'',r._pace?'🚀 '+r._pace+' /km':''].filter(Boolean).join(' · ')+(r._pr?'\n🏆 Yeni kişisel rekor!':'')+'\n\nYarış sonuçlarını sen de ekle 👉 https://www.runclubturkiye.com';}
@@ -17942,5 +17943,357 @@ window.helpReply=async function(id){
   window.renderHomeData=function(){var r=_rhd&&_rhd.apply(this,arguments);try{render();}catch(e){console.warn('reports',e);}return r;};
 })();
 </script>
+<style id="ga-chat-v2-css">
+.sac{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;height:560px}
+.sac-side{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;background:var(--bg3);overflow:hidden;min-height:0}
+.sac-side-hd{padding:10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+.sac-side-hd input{width:100%;font-size:13px}
+.sac-list{flex:1;overflow-y:auto;min-height:0}
+.sac-item{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);background:none;border-left:3px solid transparent;width:100%;text-align:left;color:var(--text);font:inherit}
+.sac-item:hover{background:var(--bg4)}
+.sac-item.on{background:var(--bg4);border-left-color:var(--or)}
+.sac-av{width:34px;height:34px;border-radius:50%;background:var(--or);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0}
+.sac-item.arch .sac-av{background:var(--muted)}
+.sac-tt{flex:1;min-width:0}
+.sac-tt b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sac-tt span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sac-badge{background:var(--or);color:#fff;border-radius:10px;font-size:10px;font-weight:800;padding:2px 7px;flex-shrink:0}
+.sac-main{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;overflow:hidden;min-height:0}
+.sac-main-hd{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;justify-content:space-between}
+.sac-main-hd b{font-size:14px}
+.sac-back{display:none;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text)}
+.sac-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:6px;background:var(--bg3);min-height:0}
+.sac-in{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
+.sac-in input{flex:1}
+.sac-empty{color:var(--muted);font-size:13px;text-align:center;margin:auto;padding:20px}
+.sac-bc{padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.sac-bc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:8px}
+.sac-bc-list label{display:flex!important;align-items:center;gap:8px;font-size:12.5px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;color:var(--text)!important;margin:0!important;cursor:pointer;min-width:0}
+.sac-bc-list label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sac-bc-list input{width:16px!important;height:16px;margin:0;accent-color:#E8622A;flex-shrink:0}
+.sac-bc textarea{width:100%;min-height:90px}
+.sac-bctag{font-size:9px;background:rgba(232,98,42,.15);color:var(--or);padding:1px 6px;border-radius:4px;margin-left:4px;font-weight:800}
+@media(max-width:760px){
+  .sac{grid-template-columns:minmax(0,1fr);height:520px}
+  .sac.thread .sac-side{display:none}
+  .sac:not(.thread) .sac-main{display:none}
+  .sac-back{display:block}
+}
+</style>
+<script id="ga-chat-v2-js">
+(function(){
+  var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  var T=function(m,t){try{(window.toast||function(){})(m,t||'ok');}catch(_){}};
+  var ms=function(m){var c=m&&m.createdAt;return c&&c.seconds?c.seconds*1000:(c&&c.toMillis?c.toMillis():Date.now());};
+  var roomOf=function(uid){return 'ga_'+uid;};
+  var LEGACY='admin-chat';
+  var fmtTime=function(t){var d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('tr',{day:'numeric',month:'short'});};
+
+  // Mesajları güvenli (HTML kaçışlı) çiz
+  function renderMsgs(el,msgs,myUid,showSender){
+    if(!msgs.length){el.innerHTML='<p class="sac-empty">Henüz mesaj yok. İlk mesajı yaz!</p>';return;}
+    el.innerHTML=msgs.map(function(m){
+      var me=m.senderId===myUid;
+      var who=!me&&showSender?'<span style="font-size:10px;color:var(--muted);margin:0 4px">'+esc(m.senderClubName||m.senderName||'')+(m.role==='superadmin'?' ⭐':'')+'</span>':'';
+      var bc=m.broadcast?'<span class="sac-bctag">TOPLU</span>':'';
+      return '<div style="display:flex;flex-direction:column;align-items:'+(me?'flex-end':'flex-start')+';gap:2px">'+who
+        +'<div style="background:'+(me?'var(--or)':'var(--bg4)')+';color:'+(me?'#fff':'var(--text)')+';padding:8px 12px;border-radius:'+(me?'14px 14px 2px 14px':'14px 14px 14px 2px')+';max-width:80%;font-size:13px;white-space:pre-wrap;word-break:break-word">'+esc(m.text)+'</div>'
+        +'<span style="font-size:10px;color:var(--muted);margin:0 4px">'+fmtTime(ms(m))+bc+'</span></div>';
+    }).join('');
+    el.scrollTop=el.scrollHeight;
+  }
+
+  // ═══ SÜPER ADMIN ═══
+  var S={gas:[],last:{},unsubs:[],threadUnsub:null,cur:null};
+  var readKey=function(room){return 'rc_sachat_read_'+room;};
+  var getRead=function(room){try{return +localStorage.getItem(readKey(room))||0;}catch(_){return 0;}};
+  var setRead=function(room,t){try{localStorage.setItem(readKey(room),String(t));}catch(_){}};
+
+  function cleanup(){S.unsubs.forEach(function(u){try{u();}catch(_){}});S.unsubs=[];if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}}
+
+  function renderList(){
+    var el=document.getElementById('sac-list');if(!el)return;
+    var q=(document.getElementById('sac-q')||{}).value||'';q=q.toLocaleLowerCase('tr-TR');
+    var rows=S.gas.filter(function(g){return !q||(g.clubName+' '+g.name).toLocaleLowerCase('tr-TR').indexOf(q)>-1;})
+      .sort(function(a,b){return ((S.last[b.room]||{}).t||0)-((S.last[a.room]||{}).t||0)||a.clubName.localeCompare(b.clubName,'tr');});
+    var html=rows.map(function(g){var l=S.last[g.room]||{};var un=l.unread||0;
+      return '<button class="sac-item'+(S.cur===g.room?' on':'')+'" onclick="saChatOpen(\''+g.room+'\')"><div class="sac-av">'+esc((g.clubName||g.name||'?').charAt(0).toLocaleUpperCase('tr-TR'))+'</div>'
+        +'<div class="sac-tt"><b>'+esc(g.clubName||g.name)+'</b><span>'+(l.text?esc((l.mine?'Sen: ':'')+l.text):esc(g.name||'Henüz mesaj yok'))+'</span></div>'
+        +(un?'<span class="sac-badge">'+un+'</span>':(l.t?'<span style="font-size:10px;color:var(--muted)">'+fmtTime(l.t)+'</span>':''))+'</button>';}).join('');
+    html+='<button class="sac-item arch'+(S.cur===LEGACY?' on':'')+'" onclick="saChatOpen(\''+LEGACY+'\')"><div class="sac-av">🗂</div><div class="sac-tt"><b>Eski ortak sohbet</b><span>Arşiv — tüm adminlerin önceki mesajları</span></div></button>';
+    el.innerHTML=rows.length||!q?html:'<p class="sac-empty">Eşleşen kulüp yok.</p>';
+    var tot=Object.keys(S.last).reduce(function(a,k){return a+((S.last[k]||{}).unread||0);},0);
+    var tb=document.getElementById('sac-total');if(tb)tb.textContent=tot?tot+' okunmamış':'';
+  }
+
+  window.loadChatMessages=async function(){
+    var root=document.getElementById('sa-chat-root');var fb=window._fb;
+    if(!root||!fb||!window.CU)return;
+    cleanup();S.cur=null;
+    root.innerHTML='<div class="sac" id="sac"><aside class="sac-side"><div class="sac-side-hd"><button class="btn btn-or btn-sm" onclick="saChatBroadcast()">📣 Toplu mesaj gönder</button><input id="sac-q" placeholder="Kulüp ara…" oninput="saChatList()"/><span id="sac-total" style="font-size:11px;color:var(--or);font-weight:700"></span></div><div class="sac-list" id="sac-list"><div class="spinner" style="margin:20px auto"></div></div></aside>'
+      +'<section class="sac-main" id="sac-main"><p class="sac-empty">Soldan bir kulüp seç ya da toplu mesaj gönder.</p></section></div>';
+    try{
+      var snap=await fb.getDocs(fb.query(fb.collection(fb.db,'users'),fb.where('role','in',['groupadmin','subadmin'])));
+      S.gas=[];snap.forEach(function(d){var u=d.data();S.gas.push({uid:d.id,room:roomOf(d.id),name:u.name||u.email||'Grup Admin',clubName:u.clubName||u.name||'Kulüp'});});
+    }catch(e){document.getElementById('sac-list').innerHTML='<p class="sac-empty">Grup adminleri yüklenemedi: '+esc(e.message)+'</p>';return;}
+    renderList();
+    S.gas.forEach(function(g){
+      try{S.unsubs.push(fb.onSnapshot(fb.collection(fb.db,'chats/'+g.room+'/messages'),function(sn){
+        var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});
+        var l=arr[arr.length-1],rd=getRead(g.room);
+        S.last[g.room]={t:l?ms(l):0,text:l?String(l.text||''):'',mine:l&&l.senderId===window.CU.uid,
+          unread:S.cur===g.room?0:arr.filter(function(m){return m.senderId!==window.CU.uid&&ms(m)>rd;}).length};
+        renderList();
+      },function(err){console.warn('[saChat]',g.room,err.message);}));}catch(_){}
+    });
+  };
+  window.saChatList=renderList;
+
+  window.saChatOpen=function(room){
+    var fb=window._fb;S.cur=room;
+    if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}
+    var g=S.gas.find(function(x){return x.room===room;});var legacy=room===LEGACY;
+    var main=document.getElementById('sac-main');var wrap=document.getElementById('sac');if(!main)return;
+    if(wrap)wrap.classList.add('thread');
+    main.innerHTML='<div class="sac-main-hd"><button class="sac-back" onclick="saChatBack()" aria-label="Geri">‹</button><div style="flex:1;min-width:0"><b>'+esc(legacy?'Eski ortak sohbet (arşiv)':g.clubName)+'</b>'+(g?'<div style="font-size:11px;color:var(--muted)">'+esc(g.name)+'</div>':'')+'</div></div>'
+      +'<div class="sac-msgs" id="sac-msgs"><div class="spinner" style="margin:20px auto"></div></div>'
+      +(legacy?'<div style="padding:10px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--border)">Arşiv salt okunur. Yeni mesajları ilgili kulübün sohbetinden gönder.</div>'
+        :'<div class="sac-in"><input id="sac-input" placeholder="'+esc(g.clubName)+' kulübüne mesaj yaz…" onkeydown="if(event.key===\'Enter\')saChatSend()"/><button class="btn btn-or btn-sm" onclick="saChatSend()">Gönder</button></div>');
+    if(S.last[room])S.last[room].unread=0;renderList();
+    var box=document.getElementById('sac-msgs');
+    S.threadUnsub=fb.onSnapshot(fb.collection(fb.db,'chats/'+room+'/messages'),function(sn){
+      var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});
+      renderMsgs(box,arr,window.CU.uid,legacy);
+      if(arr.length)setRead(room,ms(arr[arr.length-1]));
+      if(S.last[room])S.last[room].unread=0;
+    },function(err){box.innerHTML='<p class="sac-empty">Yüklenemedi: '+esc(err.message)+'</p>';});
+    var inp=document.getElementById('sac-input');if(inp&&window.innerWidth>760)inp.focus();
+  };
+  window.saChatBack=function(){var w=document.getElementById('sac');if(w)w.classList.remove('thread');};
+
+  async function saSend(room,text,broadcast){
+    var fb=window._fb,cu=window.CU;
+    var d={text:text,senderId:cu.uid,senderName:cu.name||cu.email||'Süper Admin',senderClubName:'RunClub Yönetim',role:'superadmin',createdAt:fb.serverTimestamp()};
+    if(broadcast)d.broadcast=true;
+    await fb.addDoc(fb.collection(fb.db,'chats/'+room+'/messages'),d);
+  }
+  window.saChatSend=async function(){
+    var inp=document.getElementById('sac-input');var t=inp&&inp.value.trim();if(!t||!S.cur||S.cur===LEGACY)return;
+    if(!window.CU){T('Oturum hatası, sayfayı yenileyin','err');return;}
+    inp.disabled=true;
+    try{await saSend(S.cur,t.slice(0,2000));inp.value='';}catch(e){T('Mesaj gönderilemedi: '+e.message,'err');}
+    finally{inp.disabled=false;inp.focus();}
+  };
+  // Eski çağrılar için
+  window.sendChatMessage=function(){return window.saChatSend();};
+
+  window.saChatBroadcast=function(){
+    var main=document.getElementById('sac-main');var wrap=document.getElementById('sac');if(!main)return;
+    S.cur=null;if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}renderList();
+    if(wrap)wrap.classList.add('thread');
+    var list=S.gas.slice().sort(function(a,b){return a.clubName.localeCompare(b.clubName,'tr');});
+    main.innerHTML='<div class="sac-main-hd"><button class="sac-back" onclick="saChatBack()" aria-label="Geri">‹</button><div style="flex:1"><b>📣 Toplu mesaj</b><div style="font-size:11px;color:var(--muted)">Mesaj, seçili her kulübün kendi sohbetine ayrı ayrı gider.</div></div></div>'
+      +'<div class="sac-bc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">Alıcılar (<span id="sac-bc-n">0</span>/'+list.length+')</b><span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick="saChatBcAll(true)">Tümünü seç</button><button class="btn btn-ghost btn-sm" onclick="saChatBcAll(false)">Temizle</button></span></div>'
+      +'<div class="sac-bc-list" id="sac-bc-list">'+(list.length?list.map(function(g){return '<label><input type="checkbox" value="'+g.room+'" onchange="saChatBcCount()"/><span>'+esc(g.clubName)+'</span></label>';}).join(''):'<p class="sac-empty">Grup admin bulunamadı.</p>')+'</div>'
+      +'<textarea id="sac-bc-text" maxlength="2000" placeholder="Tüm seçili kulüplere gidecek mesaj…"></textarea>'
+      +'<button class="btn btn-or" id="sac-bc-send" onclick="saChatBcSend()">Gönder</button></div>';
+  };
+  window.saChatBcAll=function(on){document.querySelectorAll('#sac-bc-list input').forEach(function(c){c.checked=on;});window.saChatBcCount();};
+  window.saChatBcCount=function(){var n=document.querySelectorAll('#sac-bc-list input:checked').length;var e=document.getElementById('sac-bc-n');if(e)e.textContent=n;};
+  window.saChatBcSend=async function(){
+    var rooms=[].map.call(document.querySelectorAll('#sac-bc-list input:checked'),function(c){return c.value;});
+    var t=(document.getElementById('sac-bc-text')||{}).value;t=(t||'').trim();
+    if(!rooms.length){T('En az bir kulüp seç','err');return;}
+    if(!t){T('Mesaj yaz','err');return;}
+    if(!confirm(rooms.length+' kulübe toplu mesaj gönderilsin mi?'))return;
+    var b=document.getElementById('sac-bc-send');if(b){b.disabled=true;b.textContent='Gönderiliyor…';}
+    var ok=0,fail=0;
+    for(var i=0;i<rooms.length;i++){try{await saSend(rooms[i],t.slice(0,2000),true);ok++;}catch(e){fail++;console.warn('[saChat bc]',rooms[i],e.message);}}
+    if(b){b.disabled=false;b.textContent='Gönder';}
+    if(fail)T(ok+' kulübe gönderildi, '+fail+' kulübe gönderilemedi','err');
+    else{T('Toplu mesaj '+ok+' kulübe gönderildi ✓');var ta=document.getElementById('sac-bc-text');if(ta)ta.value='';}
+  };
+
+  // ═══ GRUP ADMIN ═══
+  var G={unsub:null,legacy:false};
+  window.gLoadChatV2=function(){
+    var fb=window._fb,cu=window.CU;var box=document.getElementById('g-chat-box');
+    if(!fb||!cu||!box)return;
+    if(G.unsub){try{G.unsub();}catch(_){}G.unsub=null;}
+    if(window._gChatUnsub){try{window._gChatUnsub();}catch(_){}window._gChatUnsub=null;}
+    G.legacy=false;
+    var hd=document.getElementById('g-chat-hd');
+    if(!hd){hd=document.createElement('div');hd.id='g-chat-hd';hd.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px 0 10px;font-size:12px;color:var(--muted)';box.parentNode.insertBefore(hd,box);}
+    hd.innerHTML='<span>RunClub yönetimiyle özel sohbetin. Diğer kulüpler bu mesajları görmez.</span><a style="cursor:pointer;color:var(--or);font-weight:700;white-space:nowrap" onclick="gChatArchive()">Eski ortak sohbet</a>';
+    var inp=document.getElementById('g-chat-input');if(inp)inp.disabled=false;
+    box.innerHTML='<div class="spinner" style="margin:20px auto"></div>';
+    G.unsub=fb.onSnapshot(fb.collection(fb.db,'chats/'+roomOf(cu.uid)+'/messages'),function(sn){
+      var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});
+      renderMsgs(box,arr,cu.uid,true);
+    },function(err){box.innerHTML='<p class="sac-empty">Yüklenemedi: '+esc(err.message)+'</p>';});
+    window._gChatUnsub=function(){if(G.unsub){try{G.unsub();}catch(_){}G.unsub=null;}};
+  };
+  window.gChatArchive=function(){
+    var fb=window._fb,cu=window.CU;var box=document.getElementById('g-chat-box');var hd=document.getElementById('g-chat-hd');
+    if(!fb||!cu||!box)return;
+    if(G.unsub){try{G.unsub();}catch(_){}G.unsub=null;}G.legacy=true;
+    if(hd)hd.innerHTML='<span>Eski ortak sohbet (arşiv, salt okunur)</span><a style="cursor:pointer;color:var(--or);font-weight:700" onclick="gLoadChatV2()">← Sohbetime dön</a>';
+    var inp=document.getElementById('g-chat-input');if(inp)inp.disabled=true;
+    fb.getDocs(fb.collection(fb.db,'chats/'+LEGACY+'/messages')).then(function(sn){
+      var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});renderMsgs(box,arr,cu.uid,true);
+    }).catch(function(e){box.innerHTML='<p class="sac-empty">Yüklenemedi: '+esc(e.message)+'</p>';});
+  };
+  window.gSendChat=async function(){
+    var input=document.getElementById('g-chat-input');var msg=input&&input.value.trim();if(!msg||G.legacy)return;
+    var cu=window.CU,fb=window._fb;if(!cu||!cu.uid){T('Oturum hatası, sayfayı yenileyin','err');return;}
+    var btn=input.nextElementSibling;if(btn)btn.disabled=true;
+    try{
+      await fb.addDoc(fb.collection(fb.db,'chats/'+roomOf(cu.uid)+'/messages'),{text:msg.slice(0,2000),senderId:cu.uid,senderName:cu.name||cu.email||'Grup Admin',senderClubName:cu.clubName||cu.name||'Grup Admin',role:'groupadmin',createdAt:fb.serverTimestamp()});
+      window.notifyAdmin&&window.notifyAdmin('chat','Grup admin mesajı: '+(cu.clubName||cu.name||''),msg.slice(0,200),'chat');
+      input.value='';
+      if(!G.unsub)window.gLoadChatV2();
+    }catch(e){T('Mesaj gönderilemedi: '+e.message,'err');}
+    finally{if(btn)btn.disabled=false;}
+  };
+})();
+</script>
+<script id="ga-event-card-js">
+(function(){
+  var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  var T=function(m,t){try{(window.toast||function(){})(m,t||'ok');}catch(_){}};
+  var GUN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  var AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function dParts(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return null;var d=new Date(+m[1],+m[2]-1,+m[3]);return {g:d.getDate(),ay:AY[d.getMonth()],yil:m[1],gun:GUN[d.getDay()]};}
+  function distTxt(e){var ds=(e.distances||[]).filter(Boolean);if(ds.length)return ds.join(' · ');var d=String(e.dist||'').trim();if(!d)return '';return /^\d+([.,]\d+)?$/.test(d)?d.replace('.',',')+' km':d;}
+  function evUrl(e){return 'https://www.runclubturkiye.com/etkinlik/'+encodeURIComponent(e.slug||e.id||'');}
+  function slugFile(t){return String(t||'etkinlik').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,function(c){return{'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[c];}).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+
+  async function draw(cv,e,o){
+    var K=window.rrKit;if(!K){throw new Error('Kart araçları yüklenmedi');}
+    await K.fonts();var lg=await K.logo();
+    var W=1080,H=o.fmt==='post'?1350:1920,story=H===1920;cv.width=W;cv.height=H;
+    var ctx=cv.getContext('2d');var OR='#E8622A',th=o.theme,photo=th==='photo'&&o.img;
+    if(photo){var im=o.img,sc=Math.max(W/im.width,H/im.height),iw=im.width*sc,ih=im.height*sc;ctx.drawImage(im,(W-iw)/2,(H-ih)/2,iw,ih);
+      var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(0,0,0,.6)');g.addColorStop(.35,'rgba(0,0,0,.2)');g.addColorStop(.55,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,.92)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+    else if(th==='orange'){var g2=ctx.createLinearGradient(0,0,W,H);g2.addColorStop(0,'#F0743A');g2.addColorStop(1,'#B9441A');ctx.fillStyle=g2;ctx.fillRect(0,0,W,H);}
+    else{var g3=ctx.createLinearGradient(0,0,0,H);g3.addColorStop(0,'#17181D');g3.addColorStop(1,'#0B0B0E');ctx.fillStyle=g3;ctx.fillRect(0,0,W,H);}
+    if(!photo){ctx.save();var cx=W*0.98,cy=story?H*0.24:H*0.2;
+      for(var i=0;i<6;i++){var rad=330+i*62;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.lineWidth=40;ctx.strokeStyle=th==='orange'?'rgba(255,255,255,'+(0.10-i*0.012)+')':'rgba(232,98,42,'+(0.22-i*0.03)+')';ctx.stroke();}
+      ctx.restore();}
+    var X=84,CW=W-2*X,y,muted=th==='orange'?'rgba(255,255,255,.85)':'rgba(255,255,255,.68)',acc=th==='orange'?'#121010':OR;
+    var ly=story?150:70;if(lg){var lw=400,lh=lw*lg.height/lg.width;ctx.drawImage(lg,X,ly,lw,lh);}
+    // rozetler
+    y=story?340:210;var px=X;
+    px+=K.pill(ctx,px,y,'KULÜP ETKİNLİĞİ',acc,'#fff')+16;
+    if(e.cat&&px<W-300)K.pill(ctx,px,y,String(e.cat).toLocaleUpperCase('tr-TR'),'rgba(255,255,255,.16)','#fff');
+    // kulüp adı
+    y+=story?130:112;
+    if(e.clubName){ctx.font='800 40px Inter, sans-serif';ctx.fillStyle=muted;var cn=K.wrap(ctx,String(e.clubName),CW,1)[0];ctx.fillText(cn,X,y);y+=story?30:20;}
+    // başlık
+    ctx.fillStyle='#fff';var name=String(e.title||'Etkinlik').toLocaleUpperCase('tr-TR'),fs=story?108:92,lines;
+    while(true){ctx.font='900 '+fs+'px Archivo, sans-serif';lines=K.wrap(ctx,name,CW,story?3:2);if((lines.length<=2||fs<=76)&&lines.every(function(l){return ctx.measureText(l).width<=CW;}))break;fs-=6;if(fs<58)break;}
+    lines.forEach(function(l){y+=fs*0.98;ctx.fillText(l,X,y);});
+    // tarih bloğu
+    var dp=dParts(e.date);
+    var by=Math.max(y+(story?100:70),story?820:0);
+    if(dp){
+      ctx.font='800 32px Inter, sans-serif';K.sp(ctx,'6px');ctx.fillStyle=acc;ctx.fillText('TARİH',X,by);K.sp(ctx,'0px');
+      var big=dp.g+' '+dp.ay.toLocaleUpperCase('tr-TR');var bf=K.fitFont(ctx,big,'900','Archivo, sans-serif',story?190:150,90,CW);
+      ctx.font='900 '+bf+'px Archivo, sans-serif';ctx.fillStyle='#fff';var bty=by+18+bf*0.76;ctx.fillText(big,X-4,bty);
+      ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;var sub=[dp.gun,e.time||'',e.city||''].filter(Boolean).join(' · ');ctx.fillText(K.wrap(ctx,sub,CW,1)[0],X,bty+(story?74:62));
+      by=bty+(story?74:62);
+    }else if(e.city){ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText(e.city,X,by);}
+    // istatistikler
+    var st=[];var dt=distTxt(e);if(dt)st.push(['MESAFE',dt]);
+    if(e.pace&&e.pace.length)st.push(['PACE',e.pace.join(' · ')]);
+    st.push(['ÜCRET',e.fee?String(e.fee):'Ücretsiz']);
+    if(st.length<3&&e.cap)st.push(['KONTENJAN',String(e.cap)+' kişi']);
+    st=st.slice(0,3);
+    var sy=by+(story?90:64),colW=CW/st.length;
+    ctx.fillStyle=th==='orange'?'rgba(255,255,255,.35)':'rgba(255,255,255,.16)';ctx.fillRect(X,sy-10,CW,3);
+    st.forEach(function(s,i){var sx=X+i*colW+(i?28:0);
+      if(i){ctx.fillStyle=th==='orange'?'rgba(255,255,255,.35)':'rgba(255,255,255,.16)';ctx.fillRect(X+i*colW,sy+24,3,120);}
+      ctx.font='800 28px Inter, sans-serif';K.sp(ctx,'5px');ctx.fillStyle=muted;ctx.fillText(s[0],sx,sy+62);K.sp(ctx,'0px');
+      var vf=K.fitFont(ctx,s[1],'800','Archivo, sans-serif',60,28,colW-(i?40:20));ctx.font='800 '+vf+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.fillText(s[1],sx,sy+136);});
+    // son kayıt
+    var dl=dParts(e.deadline);
+    if(dl&&story){ctx.font='700 36px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText('Son kayıt: '+dl.g+' '+dl.ay+' '+dl.yil,X,sy+230);}
+    // alt bilgi
+    if(story){var fy=1735;
+      ctx.fillStyle=th==='orange'?'rgba(255,255,255,.35)':'rgba(255,255,255,.16)';ctx.fillRect(X,fy-62,CW,3);
+      ctx.font='900 40px Archivo, sans-serif';ctx.fillStyle=th==='orange'?'#fff':OR;ctx.fillText('Kayıt: runclubturkiye.com',X,fy);
+      ctx.font='700 30px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText('#RunClubTürkiye',W-X,fy-2);ctx.textAlign='left';}
+    else{ctx.font='900 34px Archivo, sans-serif';ctx.fillStyle=th==='orange'?'#fff':OR;ctx.textAlign='right';ctx.fillText('Kayıt: runclubturkiye.com',W-X,H-70);ctx.textAlign='left';}
+  }
+  window.evDrawCard=draw;
+
+  var ST={};
+  function text(e){var dp=dParts(e.date);
+    return '🏃 '+(e.title||'Etkinlik')+(e.clubName?' — '+e.clubName:'')+'\n'
+      +[dp?'📅 '+dp.g+' '+dp.ay+' '+dp.gun:'',e.city?'📍 '+e.city:'',distTxt(e)?'📏 '+distTxt(e):''].filter(Boolean).join('\n')
+      +'\n\nKayıt ve detaylar 👉 '+evUrl(e);}
+  function blob(){return new Promise(function(res){document.getElementById('evs-cv').toBlob(function(b){res(b);},'image/png');});}
+  function fname(){return 'runclubturkiye-'+slugFile(ST.e.title)+'-'+ST.fmt+'.png';}
+  async function redraw(){var cv=document.getElementById('evs-cv');if(!cv)return;try{await draw(cv,ST.e,ST);}catch(e){T('Kart çizilemedi: '+e.message,'err');}}
+  function track(k){try{window.rcTrack&&rcTrack('event_card_'+k,{eventId:ST.e.id||''});}catch(_){}}
+
+  window.evShareCard=async function(evOrId,fresh){
+    var e=evOrId;
+    if(typeof evOrId==='string'){try{var fb=window._fb;var s=await fb.getDoc(fb.doc(fb.db,'events',evOrId));if(!s.exists()){T('Etkinlik bulunamadı','err');return;}e=Object.assign({id:s.id},s.data());}catch(err){T('Etkinlik yüklenemedi: '+err.message,'err');return;}}
+    if(!e)return;
+    ST={e:e,fmt:'story',theme:'night',img:null};
+    var old=document.getElementById('evs');if(old)old.remove();
+    var canFiles=false;try{canFiles=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'t.png',{type:'image/png'})]}));}catch(_){}
+    var ov=document.createElement('div');ov.id='evs';ov.className='rrs-ov';
+    ov.innerHTML='<div class="rrs-box" role="dialog" aria-label="Etkinlik kartını paylaş"><div class="rrs-hd"><b>'+(fresh?'🎉 Etkinliğin kaydedildi — kartın hazır':'📲 Etkinlik kartını paylaş')+'</b><button class="rrs-x" aria-label="Kapat" onclick="evsClose()">×</button></div>'
+      +'<div class="rrs-body"><div class="rrs-prev"><canvas id="evs-cv" width="1080" height="1920"></canvas></div><div>'
+      +'<p class="rrs-lbl">Format</p><div class="rrs-seg" data-k="fmt"><button class="on" data-v="story">Story 9:16</button><button data-v="post">Gönderi 4:5</button></div>'
+      +'<p class="rrs-lbl">Tema</p><div class="rrs-seg" data-k="theme"><button class="on" data-v="night">Gece</button><button data-v="orange">Turuncu</button><button data-v="photo">📷 Fotoğraf</button></div>'
+      +'<input type="file" id="evs-file" accept="image/*" style="display:none">'
+      +(canFiles?'<button class="rrs-main" onclick="evsShare()">📲 Paylaş — Instagram, WhatsApp, Facebook…</button>':'<button class="rrs-main" onclick="evsDownload()">⬇ Kartı indir (PNG)</button>')
+      +'<div class="rrs-row">'+(canFiles?'<button class="rrs-btn" onclick="evsDownload()">⬇ İndir</button>':'')+'<button class="rrs-btn" onclick="evsCopy()">🔗 Metni kopyala</button></div>'
+      +'<div class="rrs-row"><a class="rrs-btn wa" target="_blank" rel="noopener" id="evs-wa">WhatsApp</a><a class="rrs-btn fb" target="_blank" rel="noopener" id="evs-fb">Facebook</a></div>'
+      +'<div class="rrs-hint">Kartta etkinlik formuna girdiğin bilgiler yer alır: kulüp, ad, tarih, şehir, mesafe, pace, ücret ve son kayıt. '+(e.status==='pending'?'<b>Not:</b> Etkinlik onaylanınca kayıt bağlantısı çalışır.':'')+(canFiles?' <b>Instagram Story:</b> Paylaş → Instagram → Hikâye.':' <b>Instagram:</b> Kartı indir, telefondan Hikâye olarak yükle.')+'</div>'
+      +'</div></div></div>';
+    document.body.appendChild(ov);document.body.style.overflow='hidden';
+    ov.addEventListener('click',function(ev){if(ev.target===ov)window.evsClose();});
+    var tx=text(e);
+    document.getElementById('evs-wa').href='https://wa.me/?text='+encodeURIComponent(tx);
+    document.getElementById('evs-fb').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(evUrl(e));
+    document.getElementById('evs-wa').addEventListener('click',function(){track('whatsapp');});
+    ov.querySelectorAll('.rrs-seg button').forEach(function(b){b.addEventListener('click',function(){
+      var k=b.parentNode.getAttribute('data-k'),v=b.getAttribute('data-v');
+      if(k==='theme'&&v==='photo'&&!ST.img){document.getElementById('evs-file').click();return;}
+      b.parentNode.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});ST[k]=v;redraw();});});
+    document.getElementById('evs-file').addEventListener('change',function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;var u=URL.createObjectURL(f),im=new Image();
+      im.onload=function(){ST.img=im;ST.theme='photo';ov.querySelectorAll('[data-k="theme"] button').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-v')==='photo');});redraw();};im.src=u;});
+    await redraw();track('open');
+  };
+  window.evsClose=function(){var o=document.getElementById('evs');if(o)o.remove();document.body.style.overflow='';};
+  window.evsShare=async function(){
+    try{var b=await blob();var f=new File([b],fname(),{type:'image/png'});await navigator.share({files:[f],text:text(ST.e)});track('native');}
+    catch(e){if(e&&e.name==='AbortError')return;window.evsDownload();}
+  };
+  window.evsDownload=async function(){var b=await blob();var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=fname();document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);track('download');};
+  window.evsCopy=async function(){try{await navigator.clipboard.writeText(text(ST.e));T('Paylaşım metni kopyalandı ✓');}catch(e){T('Kopyalanamadı','err');}};
+
+  // Yeni etkinlik kaydedilince kartı otomatik aç
+  function wrapSave(){
+    var o=window.gSaveEvent;if(!o||o._ev)return;
+    var f=async function(){
+      var form=document.getElementById('g-add-event-form');var editing=!!(form&&form.dataset&&form.dataset.editId);
+      var t0=Date.now();await o.apply(this,arguments);
+      if(editing||!window.CU)return;
+      try{var fb=window._fb;var sn=await fb.getDocs(fb.query(fb.collection(fb.db,'events'),fb.where('groupAdminUid','==',window.CU.uid)));
+        var best=null;sn.forEach(function(d){var x=d.data();var t=x.createdAt&&x.createdAt.seconds?x.createdAt.seconds*1000:0;if(t>=t0-120000&&(!best||t>best._t)){best=Object.assign({id:d.id,_t:t},x);}});
+        if(best)setTimeout(function(){window.evShareCard(best,true);},300);
+      }catch(_){}
+    };
+    f._ev=true;window.gSaveEvent=f;
+  }
+  wrapSave();window.addEventListener('load',function(){setTimeout(wrapSave,80);});
+})();
+</script>
+
 </body>
 </html>

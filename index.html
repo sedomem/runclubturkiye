@@ -8459,7 +8459,7 @@ window.renderRaceListPaged=function(){
   if(btn)btn.style.display=window._raceShowCount>=sorted.length?'none':'inline-flex';
 };
 
-window.gNav=function(sec,btn){
+window.gNav=function(sec,btn){setTimeout(function(){window._sbCenter&&window._sbCenter('#pg-panel');},60);
   try{sessionStorage.setItem('rc_lastPanelSec',sec);}catch(e){}
   document.querySelectorAll('#pg-panel .admin-sb button').forEach(function(b){
     b.classList.remove('on');
@@ -9933,7 +9933,8 @@ function renderAdminSection(sec){
     return;
   }
 }
-window.aNav=(sec,btn)=>{try{sessionStorage.setItem('rc_lastAdminSec',sec);}catch(e){}document.querySelectorAll('.admin-sb button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');renderAdminSection(sec);if(sec==='firsatlar')setTimeout(()=>loadFirsatlarFromDB&&loadFirsatlarFromDB(),200);};
+window._sbCenter=function(scope){try{if(window.innerWidth>768)return;var b=document.querySelector(scope+' .admin-sb button.on');if(b)b.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});}catch(_){}};
+window.aNav=(sec,btn)=>{setTimeout(()=>window._sbCenter('#pg-admin'),50);try{sessionStorage.setItem('rc_lastAdminSec',sec);}catch(e){}document.querySelectorAll('.admin-sb button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');renderAdminSection(sec);if(sec==='firsatlar')setTimeout(()=>loadFirsatlarFromDB&&loadFirsatlarFromDB(),200);};
 
 // ── ETKİNLİK İSTATİSTİKLERİ ──
 window.showEventStats=async(eventId)=>{
@@ -16047,6 +16048,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--or);box-shadow:0 0 0 
 }
 /* Menü düğmesi: orta çizgi düğmenin kenarına taşıyordu */
 #master-hamburger{padding:0 11px!important}
+/* Yönetim panelleri (süper admin + grup admin): mobilde menü 3 sütunlu ızgara olup ekranı kaplıyordu →
+   tek satır, yana kaydırılan, üstte sabit sekme şeridi */
+@media(max-width:768px){
+  #pg-admin .admin-sb,#pg-panel .admin-sb{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;gap:6px!important;padding:8px 12px!important;position:sticky;top:62px;z-index:60;background:var(--card);border-right:none!important;border-bottom:1.5px solid var(--border);scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;min-height:0!important;width:100%!important;box-shadow:0 6px 14px -10px rgba(0,0,0,.25)}
+  #pg-admin .admin-sb::-webkit-scrollbar,#pg-panel .admin-sb::-webkit-scrollbar{display:none}
+  #pg-admin .admin-sb .sb-title,#pg-panel .admin-sb .sb-title{display:none!important}
+  #pg-admin .admin-sb button,#pg-panel .admin-sb button{flex:0 0 auto!important;width:auto!important;min-width:0!important;white-space:nowrap!important;font-size:12.5px!important;padding:8px 13px!important;border-radius:999px!important;border:1.5px solid var(--border)!important;background:var(--bg2)!important;scroll-snap-align:start;min-height:36px;margin:0!important}
+  #pg-admin .admin-sb button.on,#pg-panel .admin-sb button.on{border-color:var(--or)!important;background:var(--or-soft)!important;color:var(--or)!important}
+  #pg-admin .admin-sb .logout-btn,#pg-panel .admin-sb .logout-btn{border-top:1.5px solid var(--border)!important;margin-top:0!important}
+}
 
 /* ── Bülten + Footer ── */
 .nl26{padding:0 24px;margin:0 auto 0;max-width:1248px}

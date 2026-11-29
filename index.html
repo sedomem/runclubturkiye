@@ -18310,7 +18310,7 @@ window.helpReply=async function(id){
     }else if(e.city){ctx.font='700 44px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText(e.city,X,by);}
     // istatistikler
     var st=[];var dt=distTxt(e);if(dt)st.push(['MESAFE',dt]);
-    if(e.pace&&e.pace.length)st.push(['PACE',e.pace.join(' · ')]);
+    if(e.pace&&e.pace.length){var pc=e.pace.filter(Boolean);var pv=pc.length>1?(String(pc[0]).split(/[–-]/)[0].trim()+'–'+String(pc[pc.length-1]).split(/[–-]/).pop().trim()):String(pc[0]);st.push(['PACE',pv+' /km']);}
     st.push(['ÜCRET',e.fee?String(e.fee):'Ücretsiz']);
     if(st.length<3&&e.cap)st.push(['KONTENJAN',String(e.cap)+' kişi']);
     st=st.slice(0,3);

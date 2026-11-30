@@ -255,7 +255,6 @@ exports.onRaceCreated = onDocumentCreated(
   {document:'races/{raceId}', region:'europe-west1'},
   async(event) => {
     const data = event.data.data();
-    if (data.noPush) return; // toplu/sessiz ekleme: bildirim gönderme
     const title = '🏆 Yeni Yarış Eklendi!';
     const body  = `${data.name||'Yarış'} — ${data.date||''} ${data.location||''}`.trim();
     const url   = `${DEFAULT_URL}#races/${event.params.raceId}`;

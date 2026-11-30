@@ -160,10 +160,10 @@ service cloud.firestore {
       allow update, delete: if isSuperAdmin();
     }
 
-    // Yönetim sohbeti: yalnızca süper admin ve grup adminleri
+    // Yönetim sohbeti: süper admin tüm odalar; grup admin yalnızca kendi odası (ga_<uid>) ve eski ortak arşiv (salt okunur)
     match /chats/{room}/{document=**} {
-      allow read: if isSuperOrGroup();
-      allow create: if isSuperOrGroup();
+      allow read: if isSuperAdmin() || (isGroupAdmin() && (room == 'ga_' + uid() || room == 'admin-chat'));
+      allow create: if isSuperAdmin() || (isGroupAdmin() && room == 'ga_' + uid());
       allow update, delete: if isSuperAdmin();
     }
 

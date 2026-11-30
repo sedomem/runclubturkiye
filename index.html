@@ -18450,5 +18450,156 @@ window.helpReply=async function(id){
 })();
 </script>
 
+<script id="rc-card-kit-js">
+(function(){
+  var T=function(m,t){try{(window.toast||function(){})(m,t||'ok');}catch(_){}};
+  function slugFile(t){return String(t||'kart').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,function(c){return{'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[c];}).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'kart';}
+  // Genel paylaşım penceresi: Story 9:16 + Gönderi 3:4, tema seçimi, paylaş/indir/kopyala
+  // o: {title, draw(cv,state), themes:[[key,label]], state, text, url, file, track, hint}
+  window.rcCardModal=async function(o){
+    var ST=Object.assign({fmt:'story',theme:o.themes[0][0]},o.state||{});
+    var old=document.getElementById('rcm');if(old)old.remove();
+    var canFiles=false;try{canFiles=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'t.png',{type:'image/png'})]}));}catch(_){}
+    var tr=function(k){try{window.rcTrack&&rcTrack((o.track||'card')+'_'+k,{});}catch(_){}};
+    var ov=document.createElement('div');ov.id='rcm';ov.className='rrs-ov';
+    ov.innerHTML='<div class="rrs-box" role="dialog" aria-label="'+o.title+'"><div class="rrs-hd"><b>'+o.title+'</b><button class="rrs-x" aria-label="Kapat" id="rcm-x">×</button></div>'
+      +'<div class="rrs-body"><div class="rrs-prev"><canvas id="rcm-cv" width="1080" height="1920"></canvas></div><div>'
+      +'<p class="rrs-lbl">Format</p><div class="rrs-seg" data-k="fmt"><button class="on" data-v="story">Story 9:16</button><button data-v="post">Gönderi 3:4</button></div>'
+      +(o.themes.length>1?'<p class="rrs-lbl">Tema</p><div class="rrs-seg" data-k="theme">'+o.themes.map(function(t,i){return '<button'+(i?'':' class="on"')+' data-v="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>':'')
+      +(canFiles?'<button class="rrs-main" id="rcm-share">📲 Paylaş — Instagram, WhatsApp, Facebook…</button>':'<button class="rrs-main" id="rcm-dl2">⬇ Kartı indir (PNG)</button>')
+      +'<div class="rrs-row">'+(canFiles?'<button class="rrs-btn" id="rcm-dl">⬇ İndir</button>':'')+'<button class="rrs-btn" id="rcm-copy">🔗 Metni kopyala</button></div>'
+      +'<div class="rrs-row"><a class="rrs-btn wa" target="_blank" rel="noopener" id="rcm-wa">WhatsApp</a><a class="rrs-btn fb" target="_blank" rel="noopener" id="rcm-fb">Facebook</a></div>'
+      +'<div class="rrs-hint" id="rcm-hint"></div></div></div></div>';
+    document.body.appendChild(ov);document.body.style.overflow='hidden';
+    var close=function(){ov.remove();document.body.style.overflow='';};
+    ov.addEventListener('click',function(e){if(e.target===ov)close();});document.getElementById('rcm-x').onclick=close;
+    var cv=document.getElementById('rcm-cv');
+    var tx=typeof o.text==='function'?o.text(ST):o.text;
+    document.getElementById('rcm-wa').href='https://wa.me/?text='+encodeURIComponent(tx);
+    document.getElementById('rcm-fb').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(o.url||'https://www.runclubturkiye.com');
+    document.getElementById('rcm-wa').addEventListener('click',function(){tr('whatsapp');});
+    var hint=function(){var h=typeof o.hint==='function'?o.hint(ST):(o.hint||'');document.getElementById('rcm-hint').innerHTML=h;};
+    var redraw=async function(){try{await o.draw(cv,ST);hint();}catch(e){T('Kart çizilemedi: '+e.message,'err');}};
+    var blob=function(){return new Promise(function(res){cv.toBlob(function(b){res(b);},'image/png');});};
+    var fname=function(){return 'runclubturkiye-'+slugFile(o.file)+'-'+ST.fmt+'.png';};
+    var dl=async function(){var b=await blob();var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=fname();document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);tr('download');};
+    var sh=async function(){try{var b=await blob();var f=new File([b],fname(),{type:'image/png'});await navigator.share({files:[f],text:tx});tr('native');}catch(e){if(e&&e.name==='AbortError')return;dl();}};
+    var s=document.getElementById('rcm-share');if(s)s.onclick=sh;var d=document.getElementById('rcm-dl');if(d)d.onclick=dl;var d2=document.getElementById('rcm-dl2');if(d2)d2.onclick=dl;
+    document.getElementById('rcm-copy').onclick=async function(){try{await navigator.clipboard.writeText(tx);T('Paylaşım metni kopyalandı ✓');}catch(e){T('Kopyalanamadı','err');}};
+    ov.querySelectorAll('.rrs-seg button').forEach(function(b){b.addEventListener('click',function(){var k=b.parentNode.getAttribute('data-k');
+      b.parentNode.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});ST[k]=b.getAttribute('data-v');redraw();});});
+    await redraw();tr('open');
+  };
+})();
+</script>
+<script id="race-list-card-js">
+/* "Yaklaşan Yarışlar" paylaşım kartı — seçilen yarışlar, Story 9:16 ve Gönderi 3:4 */
+(function(){
+  var AYK=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
+  function rp(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?{y:+m[1],m:+m[2]-1,d:+m[3]}:null;}
+  function city(loc){var p=String(loc||'').split(',').map(function(x){return x.trim();}).filter(Boolean);return p.length?p[p.length-1]:'';}
+  function dists(r){var s=String(r.distance||'').trim();return s?s.split(/\s*,\s*/).filter(Boolean).join(' · '):'';}
+  window.RACES_CARD_MAX={story:6,post:5};
+
+  window.rcRacesCardDraw=async function(cv,races,o){
+    var K=window.rrKit;if(!K)throw new Error('Kart araçları yüklenmedi');
+    await K.fonts();var lg=await K.logo();
+    var story=o.fmt!=='post',W=1080,H=story?1920:1440;cv.width=W;cv.height=H;
+    var ctx=cv.getContext('2d'),OR='#E8622A',th=o.theme==='orange'?'orange':'night';
+    var list=(races||[]).slice(0,story?6:5),n=list.length;
+    // arka plan (etkinlik kartıyla aynı dil)
+    if(th==='orange'){var g2=ctx.createLinearGradient(0,0,W,H);g2.addColorStop(0,'#F0743A');g2.addColorStop(1,'#B9441A');ctx.fillStyle=g2;ctx.fillRect(0,0,W,H);}
+    else{var g3=ctx.createLinearGradient(0,0,0,H);g3.addColorStop(0,'#17181D');g3.addColorStop(1,'#0B0B0E');ctx.fillStyle=g3;ctx.fillRect(0,0,W,H);}
+    ctx.save();var cx=W*0.98,cy=story?H*0.12:H*0.14;
+    for(var i=0;i<6;i++){ctx.beginPath();ctx.arc(cx,cy,330+i*62,0,Math.PI*2);ctx.lineWidth=40;ctx.strokeStyle=th==='orange'?'rgba(255,255,255,'+(0.10-i*0.012)+')':'rgba(232,98,42,'+(0.22-i*0.03)+')';ctx.stroke();}
+    ctx.restore();
+    var X=72,CW=W-2*X,muted=th==='orange'?'rgba(255,255,255,.86)':'rgba(255,255,255,.68)',acc=th==='orange'?'#121010':OR;
+    // başlık alanı
+    var y=story?110:70;
+    if(lg){var lw=story?300:250,lh=lw*lg.height/lg.width;if(th==='orange'){K.rrect(ctx,X-18,y-14,lw+36,lh+28,22);ctx.fillStyle='#121010';ctx.fill();}ctx.drawImage(lg,X,y,lw,lh);y+=lh+(th==='orange'?14:0);}
+    y+=story?78:56;
+    ctx.font='800 28px Inter, sans-serif';K.sp(ctx,'7px');ctx.fillStyle=acc;ctx.fillText('YARIŞ TAKVİMİ',X,y);K.sp(ctx,'0px');
+    ctx.fillStyle='#fff';
+    if(story){ctx.font='900 148px Archivo, sans-serif';y+=148;ctx.fillText('YAKLAŞAN',X-4,y);y+=136;ctx.fillText('YARIŞLAR',X-4,y);y+=34;}
+    else{var tf=K.fitFont(ctx,'YAKLAŞAN YARIŞLAR','900','Archivo, sans-serif',112,60,CW);ctx.font='900 '+tf+'px Archivo, sans-serif';y+=tf*1.02+10;ctx.fillText('YAKLAŞAN YARIŞLAR',X-3,y);y+=18;}
+    ctx.fillStyle=th==='orange'?'#121010':OR;ctx.fillRect(X,y+10,120,10);
+    // satırlar
+    var top=y+(story?64:50),bottom=story?H-168:H-132,gap=story?16:14;
+    var avail=bottom-top,rh=Math.min(story?226:200,(avail-(n-1)*gap)/Math.max(n,1));
+    var ry=top+Math.max(0,(avail-(n*rh+(n-1)*gap))/2);
+    var nowY=new Date().getFullYear();
+    list.forEach(function(r){
+      var dp=rp(r.date);
+      K.rrect(ctx,X,ry,CW,rh,26);ctx.fillStyle=th==='orange'?'rgba(0,0,0,.17)':'rgba(255,255,255,.07)';ctx.fill();
+      // tarih bloğu
+      var dw=176,dcx=X+dw/2;
+      if(dp){
+        var dfs=Math.round(rh*0.43);ctx.textAlign='center';
+        var blockH=dfs*0.72+14+22,y0=ry+(rh-blockH)/2;
+        ctx.font='900 '+dfs+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.fillText(String(dp.d),dcx,y0+dfs*0.72);
+        ctx.font='800 28px Inter, sans-serif';K.sp(ctx,'4px');ctx.fillStyle=acc;ctx.fillText(AYK[dp.m]+(dp.y!==nowY?' ’'+String(dp.y).slice(2):''),dcx+2,y0+dfs*0.72+14+24);K.sp(ctx,'0px');
+        ctx.textAlign='left';
+      }
+      ctx.fillStyle=th==='orange'?'rgba(255,255,255,.4)':'rgba(255,255,255,.18)';ctx.fillRect(X+dw+6,ry+rh*0.22,3,rh*0.56);
+      // ad + konum/mesafe
+      var tx=X+dw+40,tw=CW-dw-40-34;
+      var name=String(r.name||'Yarış').trim(),fs=story?52:48,lines;
+      while(true){ctx.font='900 '+fs+'px Archivo, sans-serif';lines=K.wrap(ctx,name,tw,3);if(lines.length<=2&&lines.every(function(l){return ctx.measureText(l).width<=tw;}))break;fs-=2;if(fs<32){lines=K.wrap(ctx,name,tw,2);break;}}
+      var ct=city(r.location),ds=dists(r),mfs=30;
+      var bh=lines.length*fs*1.06+14+mfs,by=ry+(rh-bh)/2+fs*0.86;
+      ctx.fillStyle='#fff';ctx.font='900 '+fs+'px Archivo, sans-serif';lines.forEach(function(l,i){ctx.fillText(l,tx,by+i*fs*1.06);});
+      var my=by+(lines.length-1)*fs*1.06+14+mfs*0.8;
+      ctx.font='700 '+mfs+'px Inter, sans-serif';ctx.fillStyle='#fff';ctx.fillText(ct,tx,my);
+      var cw2=ct?ctx.measureText(ct).width:0,dx=tx+cw2;
+      if(ds){if(ct){ctx.fillStyle=acc;ctx.font='800 '+mfs+'px Inter, sans-serif';ctx.fillText('·',dx+16,my);dx+=42;}
+        ctx.font='600 '+mfs+'px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText(K.wrap(ctx,ds,tx+tw-dx,1)[0],dx,my);}
+      ry+=rh+gap;
+    });
+    // alt bilgi
+    var fy=story?H-76:H-60;
+    ctx.fillStyle=th==='orange'?'rgba(255,255,255,.3)':'rgba(255,255,255,.12)';ctx.fillRect(X,fy-58,CW,2);
+    var ff=K.fitFont(ctx,'runclubturkiye.com/yaris-takvimi','900','Archivo, sans-serif',story?38:34,24,CW-250);
+    ctx.font='900 '+ff+'px Archivo, sans-serif';ctx.fillStyle=th==='orange'?'#fff':OR;ctx.fillText('runclubturkiye.com/yaris-takvimi',X,fy);
+    ctx.font='700 26px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText('#RunClubTürkiye',W-X,fy-2);ctx.textAlign='left';
+  };
+})();
+
+(function(){
+  var T=function(m,t){try{(window.toast||function(){})(m,t||'ok');}catch(_){}};
+  var SEL={},MAX=6,AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function eligible(r){var t=new Date();t.setHours(0,0,0,0);var d=r.date?new Date(r.date):null;
+    return !!d&&!isNaN(d)&&d>=t&&!/\(\s*(İPTAL|IPTAL|ERTELEND[İI]|ERTELENDI)\s*\)/i.test(r.name||'');}
+  function chosen(){return (window.RACES||[]).filter(function(r){return SEL[r.id]&&eligible(r);}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});}
+  function shareText(L){return '🏃 Yaklaşan yarışlar\n\n'+L.map(function(r){var m=String(r.date).match(/^(\d{4})-(\d{2})-(\d{2})/);var c=String(r.location||'').split(',').pop().trim();
+      return '📅 '+(m?(+m[3])+' '+AY[+m[2]-1]:'')+' — '+r.name+(c?' ('+c+')':'');}).join('\n')+'\n\nTüm takvim 👉 https://www.runclubturkiye.com/yaris-takvimi';}
+  window.rcOpenRaceListCard=function(){
+    var L=chosen();if(!L.length){T('Önce kart için yarış seç','err');return;}
+    window.rcCardModal({title:'📲 Yaklaşan Yarışlar kartı',themes:[['night','Gece'],['orange','Turuncu']],track:'race_list_card',file:'yaklasan-yarislar',
+      url:'https://www.runclubturkiye.com/yaris-takvimi',text:shareText(L),
+      draw:function(cv,st){return window.rcRacesCardDraw(cv,L,st);},
+      hint:function(st){var cap=st.fmt==='post'?window.RACES_CARD_MAX.post:window.RACES_CARD_MAX.story;
+        return 'Kartta seçtiğin yarışlar tarih sırasıyla yer alır: ad, tarih, şehir ve mesafeler.'+(L.length>cap?' <b>Bu formatta en fazla '+cap+' yarış sığar; ilk '+cap+' yarış gösteriliyor.</b>':'');}});
+  };
+  function sync(){var b=document.getElementById('rcc-btn');if(!b)return;var n=chosen().length;b.textContent='📲 Yaklaşan Yarışlar kartı'+(n?' ('+n+')':'');b.disabled=!n;b.style.opacity=n?'1':'.55';}
+  function decorate(){
+    var box=document.getElementById('ar-v2');if(!box)return;
+    if(!document.getElementById('rcc-btn')){var hd=box.firstElementChild;if(hd){var bt=document.createElement('button');bt.id='rcc-btn';bt.className='btn btn-or btn-sm';bt.onclick=window.rcOpenRaceListCard;hd.appendChild(bt);}}
+    box.querySelectorAll('.abl-row').forEach(function(row){
+      if(row.querySelector('.rcc-pick'))return;
+      var b=row.querySelector('button[data-rid]');if(!b)return;var id=b.getAttribute('data-rid');
+      var r=(window.RACES||[]).find(function(x){return x.id===id;});if(!r)return;var ok=eligible(r);
+      var lab=document.createElement('label');lab.className='rcc-pick';lab.title=ok?'Yaklaşan Yarışlar kartına ekle':'Geçmiş veya iptal yarış karta eklenemez';
+      lab.style.cssText='display:flex;align-items:center;padding:0 2px;cursor:'+(ok?'pointer':'not-allowed')+';'+(ok?'':'opacity:.35');
+      var cb=document.createElement('input');cb.type='checkbox';cb.disabled=!ok;cb.checked=!!SEL[id]&&ok;cb.style.cssText='width:18px;height:18px;margin:0;accent-color:#E8622A';
+      cb.onchange=function(){if(cb.checked){if(Object.keys(SEL).filter(function(k){return SEL[k];}).length>=MAX){cb.checked=false;T('En fazla '+MAX+' yarış seçebilirsin','err');return;}SEL[id]=true;}else delete SEL[id];sync();};
+      lab.appendChild(cb);row.insertBefore(lab,row.firstChild);
+    });
+    sync();
+  }
+  function wrap(){var o=window.renderAdminRacesV2;if(!o||o._rcc)return;var f=function(){var r=o.apply(this,arguments);try{decorate();}catch(e){console.warn('[race-card]',e);}return r;};f._rcc=true;window.renderAdminRacesV2=f;}
+  wrap();window.addEventListener('load',function(){setTimeout(wrap,80);});
+})();
+</script>
+
 </body>
 </html>

@@ -3144,6 +3144,16 @@ window._messaging=_messaging;
 const VAPID_KEY='BGvvkSTiP50zbCDbS3CzkNrh2Aaav8kVoZ375Awhe4N2yyeYOgWsLSCAenMrimDXEu60ggBdzgxZHVSz3kLFd5w';
 
 // FCM token kayıt
+// FCM token'ını kaydet: her zaman cihaz haritasına (fcmDevices); açıkça bildirim açıldığında ayrıca fcmToken'a (primary)
+window.rcSaveFcmToken=async function(token,primary){
+  var fb=window._fb;if(!fb||!token)return false;
+  for(var i=0;i<40&&!window.CU;i++)await new Promise(function(r){setTimeout(r,500);});
+  if(!window.CU)return false;
+  var h=0;for(var j=0;j<token.length;j++){h=((h<<5)-h+token.charCodeAt(j))|0;}
+  var dev={};dev['d'+(h>>>0).toString(36)]=token;
+  try{await fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),Object.assign({pushEnabled:true,fcmDevices:dev},primary?{fcmToken:token}:{}),{merge:true});return true;}
+  catch(e){console.warn('[FCM] token kaydı:',e.message);return false;}
+};
 window.requestPushPermission=async function(){
   if(!_messaging){toast('Push desteği yok','err');return null;}
   try{
@@ -3183,10 +3193,7 @@ window.requestPushPermission=async function(){
     const token=await getToken(_messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:swReg});
     if(!token){toast('Token alınamadı','err');return null;}
     // Token'ı Firestore'a kaydet
-    if(window.CU){
-      const fb=window._fb;
-      await fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true});
-    }
+    await window.rcSaveFcmToken(token,true);
     localStorage.setItem('rct_fcm_token',token);
     toast('Push bildirimleri aktif! 🔔','ok');
     return token;
@@ -3241,10 +3248,7 @@ window.addEventListener('load',async()=>{
       const token=await getToken(_messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:swReg2});
       if(token){
         localStorage.setItem('rct_fcm_token',token);
-        if(window.CU){
-          const fb=window._fb;
-          fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true}).catch(()=>{});
-        }
+        window.rcSaveFcmToken(token);
       }
     }catch(e){console.warn('[FCM] Auto token refresh:',e.message);}
   }
@@ -18099,12 +18103,18 @@ window.helpReply=async function(id){
   }
 
   // ═══ SÜPER ADMIN ═══
-  var S={gas:[],last:{},unsubs:[],threadUnsub:null,cur:null};
+  var S={gas:[],last:{},unsubs:[],threadUnsub:null,threadUnsub2:null,cur:null,rm:{},lg:{}};
+  // Eski sürümde açık kalmış sekmeler mesajı eski ortak odaya (admin-chat) yazabilir; bu tarihten sonrakiler ilgili kulübün konuşmasına katılır.
+  var LEGACY_CUT=Date.parse('2026-11-29T18:00:00Z');
+  var merged=function(g){var a=(S.rm[g.room]||[]).concat(S.lg[g.uid]||[]);a.sort(function(x,y){return ms(x)-ms(y);});return a;};
+  var lastOf=function(g){var arr=merged(g),l=arr[arr.length-1],rd=getRead(g.room);
+    S.last[g.room]={t:l?ms(l):0,text:l?String(l.text||''):'',mine:!!l&&l.senderId===window.CU.uid,
+      unread:S.cur===g.room?0:arr.filter(function(m){return m.senderId!==window.CU.uid&&ms(m)>rd;}).length};};
   var readKey=function(room){return 'rc_sachat_read_'+room;};
   var getRead=function(room){try{return +localStorage.getItem(readKey(room))||0;}catch(_){return 0;}};
   var setRead=function(room,t){try{localStorage.setItem(readKey(room),String(t));}catch(_){}};
 
-  function cleanup(){S.unsubs.forEach(function(u){try{u();}catch(_){}});S.unsubs=[];if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}}
+  function cleanup(){S.unsubs.forEach(function(u){try{u();}catch(_){}});S.unsubs=[];if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}if(S.threadUnsub2){try{S.threadUnsub2();}catch(_){}S.threadUnsub2=null;}S.rm={};S.lg={};}
 
   function renderList(){
     var el=document.getElementById('sac-list');if(!el)return;
@@ -18134,19 +18144,20 @@ window.helpReply=async function(id){
     renderList();
     S.gas.forEach(function(g){
       try{S.unsubs.push(fb.onSnapshot(fb.collection(fb.db,'chats/'+g.room+'/messages'),function(sn){
-        var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});
-        var l=arr[arr.length-1],rd=getRead(g.room);
-        S.last[g.room]={t:l?ms(l):0,text:l?String(l.text||''):'',mine:l&&l.senderId===window.CU.uid,
-          unread:S.cur===g.room?0:arr.filter(function(m){return m.senderId!==window.CU.uid&&ms(m)>rd;}).length};
-        renderList();
+        var arr=[];sn.forEach(function(d){arr.push(d.data());});S.rm[g.room]=arr;lastOf(g);renderList();
       },function(err){console.warn('[saChat]',g.room,err.message);}));}catch(_){}
     });
+    try{S.unsubs.push(fb.onSnapshot(fb.collection(fb.db,'chats/'+LEGACY+'/messages'),function(sn){
+      var by={};sn.forEach(function(d){var m=d.data();if(m.role==='superadmin'||!m.senderId||ms(m)<LEGACY_CUT)return;(by[m.senderId]=by[m.senderId]||[]).push(m);});
+      S.lg=by;S.gas.forEach(lastOf);renderList();
+    },function(err){console.warn('[saChat legacy]',err.message);}));}catch(_){}
   };
   window.saChatList=renderList;
 
   window.saChatOpen=function(room){
     var fb=window._fb;S.cur=room;
     if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}
+    if(S.threadUnsub2){try{S.threadUnsub2();}catch(_){}S.threadUnsub2=null;}
     var g=S.gas.find(function(x){return x.room===room;});var legacy=room===LEGACY;
     var main=document.getElementById('sac-main');var wrap=document.getElementById('sac');if(!main)return;
     if(wrap)wrap.classList.add('thread');
@@ -18156,12 +18167,18 @@ window.helpReply=async function(id){
         :'<div class="sac-in"><input id="sac-input" placeholder="'+esc(g.clubName)+' kulübüne mesaj yaz…" onkeydown="if(event.key===\'Enter\')saChatSend()"/><button class="btn btn-or btn-sm" onclick="saChatSend()">Gönder</button></div>');
     if(S.last[room])S.last[room].unread=0;renderList();
     var box=document.getElementById('sac-msgs');
-    S.threadUnsub=fb.onSnapshot(fb.collection(fb.db,'chats/'+room+'/messages'),function(sn){
-      var arr=[];sn.forEach(function(d){arr.push(d.data());});arr.sort(function(a,b){return ms(a)-ms(b);});
+    var paint=function(){
+      var arr=legacy?(S.rm[LEGACY]||[]).slice():merged(g);arr.sort(function(a,b){return ms(a)-ms(b);});
       renderMsgs(box,arr,window.CU.uid,legacy);
       if(arr.length)setRead(room,ms(arr[arr.length-1]));
-      if(S.last[room])S.last[room].unread=0;
+      if(S.last[room])S.last[room].unread=0;renderList();
+    };
+    S.threadUnsub=fb.onSnapshot(fb.collection(fb.db,'chats/'+room+'/messages'),function(sn){
+      var arr=[];sn.forEach(function(d){arr.push(d.data());});S.rm[room]=arr;paint();
     },function(err){box.innerHTML='<p class="sac-empty">Yüklenemedi: '+esc(err.message)+'</p>';});
+    if(!legacy&&g){S.threadUnsub2=fb.onSnapshot(fb.collection(fb.db,'chats/'+LEGACY+'/messages'),function(sn){
+      var arr=[];sn.forEach(function(d){var m=d.data();if(m.role!=='superadmin'&&m.senderId===g.uid&&ms(m)>=LEGACY_CUT)arr.push(m);});S.lg[g.uid]=arr;paint();
+    },function(){});}
     var inp=document.getElementById('sac-input');if(inp&&window.innerWidth>760)inp.focus();
   };
   window.saChatBack=function(){var w=document.getElementById('sac');if(w)w.classList.remove('thread');};
@@ -18186,7 +18203,7 @@ window.helpReply=async function(id){
 
   window.saChatBroadcast=function(){
     var main=document.getElementById('sac-main');var wrap=document.getElementById('sac');if(!main)return;
-    S.cur=null;if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}renderList();
+    S.cur=null;if(S.threadUnsub){try{S.threadUnsub();}catch(_){}S.threadUnsub=null;}if(S.threadUnsub2){try{S.threadUnsub2();}catch(_){}S.threadUnsub2=null;}renderList();
     if(wrap)wrap.classList.add('thread');
     var list=S.gas.slice().sort(function(a,b){return a.clubName.localeCompare(b.clubName,'tr');});
     main.innerHTML='<div class="sac-main-hd"><button class="sac-back" onclick="saChatBack()" aria-label="Geri">‹</button><div style="flex:1"><b>📣 Toplu mesaj</b><div style="font-size:11px;color:var(--muted)">Mesaj, seçili her kulübün kendi sohbetine ayrı ayrı gider.</div></div></div>'

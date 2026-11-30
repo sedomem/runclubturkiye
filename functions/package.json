@@ -2,6 +2,7 @@
   "name": "runclubturkiye-functions",
   "description": "RunClubTürkiye Firebase Cloud Functions",
   "scripts": {
+    "lint": "node --check index.js",
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",
@@ -9,7 +10,7 @@
     "logs": "firebase functions:log"
   },
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "dependencies": {

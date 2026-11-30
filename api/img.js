@@ -13,9 +13,17 @@ module.exports = async (req, res) => {
     const r = await fetch(u, { redirect: 'error' });
     const type = r.headers.get('content-type') || '';
     if (!r.ok || !/^image\//.test(type)) { res.statusCode = 404; return res.end(); }
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length > MAX_BYTES) { res.statusCode = 413; return res.end(); }
-    res.setHeader('Content-Type', type);
+    let buf = Buffer.from(await r.arrayBuffer());
+    let outType = type;
+    if (buf.length > MAX_BYTES) {
+      // Büyük kapak görselleri (4 MB+): paylaşım kartı için 1600px JPEG'e küçült
+      let sharp = null; try { sharp = require('sharp'); } catch (e) {}
+      if (!sharp) { res.statusCode = 413; return res.end(); }
+      buf = await sharp(buf).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+      outType = 'image/jpeg';
+      if (buf.length > MAX_BYTES) { res.statusCode = 413; return res.end(); }
+    }
+    res.setHeader('Content-Type', outType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
     res.statusCode = 200;

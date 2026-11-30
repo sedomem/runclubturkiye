@@ -13,6 +13,16 @@ const SUPER_EMAIL  = 'sedomem@gmail.com';
 const DEFAULT_ICON = 'https://www.runclubturkiye.com/icon-192.png';
 const DEFAULT_URL  = 'https://www.runclubturkiye.com/';
 
+// Kullanıcının tüm cihaz token'ları (fcmToken + fcmDevices haritası)
+function userTokens(u) {
+  const out = [];
+  if (u && u.fcmToken) out.push(u.fcmToken);
+  if (u && u.fcmDevices && typeof u.fcmDevices === 'object') {
+    Object.values(u.fcmDevices).forEach(t => { if (t && typeof t === 'string' && !out.includes(t)) out.push(t); });
+  }
+  return out;
+}
+
 // ── Token listesi getir (targetRole + targetClubId destekli) ──────────
 async function getTargetTokens(targetRole, targetClubId) {
   let query = db.collection('users').where('pushEnabled','==',true);
@@ -26,8 +36,9 @@ async function getTargetTokens(targetRole, targetClubId) {
       .where('role','==',targetRole)
       .get();
     snap.forEach(doc => {
-      const t = doc.data().fcmToken;
-      if (t && !seenTokens.has(t)) { seenTokens.add(t); tokens.push({uid:doc.id,token:t}); }
+      userTokens(doc.data()).forEach(t => {
+        if (!seenTokens.has(t)) { seenTokens.add(t); tokens.push({uid:doc.id,token:t}); }
+      });
     });
     console.log(`[FCM] targetRole=${targetRole}: ${tokens.length} token`);
     return tokens;
@@ -50,8 +61,9 @@ async function getTargetTokens(targetRole, targetClubId) {
         .where('__name__','in',chunk)
         .get();
       userSnap.forEach(doc => {
-        const t = doc.data().fcmToken;
-        if (t && !seenTokens.has(t)) { seenTokens.add(t); tokens.push({uid:doc.id,token:t}); }
+        userTokens(doc.data()).forEach(t => {
+          if (!seenTokens.has(t)) { seenTokens.add(t); tokens.push({uid:doc.id,token:t}); }
+        });
       });
     }
     console.log(`[FCM] targetClubId=${targetClubId}: ${tokens.length} token`);
@@ -61,8 +73,9 @@ async function getTargetTokens(targetRole, targetClubId) {
   // Herkese gönder
   const snap = await db.collection('users').where('pushEnabled','==',true).get();
   snap.forEach(doc => {
-    const t = doc.data().fcmToken;
-    if (t && !seenTokens.has(t)) { seenTokens.add(t); tokens.push({uid:doc.id,token:t}); }
+    userTokens(doc.data()).forEach(t => {
+      if (!seenTokens.has(t)) { seenTokens.add(t); tokens.push({uid:doc.id,token:t}); }
+    });
   });
   console.log(`[FCM] all users: ${tokens.length} token`);
   return tokens;
@@ -74,9 +87,16 @@ async function cleanInvalidTokens(invalidTokens) {
   const snap = await db.collection('users').where('pushEnabled','==',true).get();
   const batch = db.batch();
   snap.forEach(doc => {
-    if (invalidTokens.includes(doc.data().fcmToken)) {
-      batch.update(doc.ref, {fcmToken:FieldValue.delete(), pushEnabled:false});
-    }
+    const u = doc.data();
+    const upd = {};
+    if (invalidTokens.includes(u.fcmToken)) upd.fcmToken = FieldValue.delete();
+    Object.entries(u.fcmDevices || {}).forEach(([k, t]) => {
+      if (invalidTokens.includes(t)) upd['fcmDevices.' + k] = FieldValue.delete();
+    });
+    if (!Object.keys(upd).length) return;
+    const left = userTokens(u).filter(t => !invalidTokens.includes(t));
+    if (!left.length) upd.pushEnabled = false;
+    batch.update(doc.ref, upd);
   });
   await batch.commit();
   console.log(`[FCM] ${invalidTokens.length} geçersiz token temizlendi`);
@@ -166,8 +186,7 @@ exports.onPushNotificationCreated = onDocumentCreated(
         tokens = data.targetToken ? [{uid:'self', token:data.targetToken}] : [];
       } else if (data.target === 'single') {
         const u = data.targetUid ? await db.collection('users').doc(String(data.targetUid)).get() : null;
-        const t = u && u.exists ? u.data().fcmToken : '';
-        tokens = t ? [{uid:String(data.targetUid), token:t}] : [];
+        tokens = u && u.exists ? userTokens(u.data()).map(t => ({uid:String(data.targetUid), token:t})) : [];
       } else {
         tokens = await getTargetTokens(targetRole, targetClubId);
       }

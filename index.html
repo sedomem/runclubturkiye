@@ -3144,6 +3144,16 @@ window._messaging=_messaging;
 const VAPID_KEY='BGvvkSTiP50zbCDbS3CzkNrh2Aaav8kVoZ375Awhe4N2yyeYOgWsLSCAenMrimDXEu60ggBdzgxZHVSz3kLFd5w';
 
 // FCM token kayıt
+// FCM token'ını kaydet: her zaman cihaz haritasına (fcmDevices); açıkça bildirim açıldığında ayrıca fcmToken'a (primary)
+window.rcSaveFcmToken=async function(token,primary){
+  var fb=window._fb;if(!fb||!token)return false;
+  for(var i=0;i<40&&!window.CU;i++)await new Promise(function(r){setTimeout(r,500);});
+  if(!window.CU)return false;
+  var h=0;for(var j=0;j<token.length;j++){h=((h<<5)-h+token.charCodeAt(j))|0;}
+  var dev={};dev['d'+(h>>>0).toString(36)]=token;
+  try{await fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),Object.assign({pushEnabled:true,fcmDevices:dev},primary?{fcmToken:token}:{}),{merge:true});return true;}
+  catch(e){console.warn('[FCM] token kaydı:',e.message);return false;}
+};
 window.requestPushPermission=async function(){
   if(!_messaging){toast('Push desteği yok','err');return null;}
   try{
@@ -3183,10 +3193,7 @@ window.requestPushPermission=async function(){
     const token=await getToken(_messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:swReg});
     if(!token){toast('Token alınamadı','err');return null;}
     // Token'ı Firestore'a kaydet
-    if(window.CU){
-      const fb=window._fb;
-      await fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true});
-    }
+    await window.rcSaveFcmToken(token,true);
     localStorage.setItem('rct_fcm_token',token);
     toast('Push bildirimleri aktif! 🔔','ok');
     return token;
@@ -3241,10 +3248,7 @@ window.addEventListener('load',async()=>{
       const token=await getToken(_messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:swReg2});
       if(token){
         localStorage.setItem('rct_fcm_token',token);
-        if(window.CU){
-          const fb=window._fb;
-          fb.setDoc(fb.doc(fb.db,'users',window.CU.uid),{fcmToken:token,pushEnabled:true},{merge:true}).catch(()=>{});
-        }
+        window.rcSaveFcmToken(token);
       }
     }catch(e){console.warn('[FCM] Auto token refresh:',e.message);}
   }

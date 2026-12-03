@@ -5285,6 +5285,7 @@ window.openEvent=id=>{
               :`<button class="btn btn-or btn-full" id="rsvp-btn" onclick="rsvpEvent('${e.id}','${e.fee}')">🏃 Etkinliğe Kaydol</button>`
           }
           <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick='addToCalendar(${JSON.stringify(e).replace(/'/g, "&#39;")})'>📅 Takvime Ekle</button>
+          <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="window.evShareCard&&evShareCard('${e.id}')">📤 Etkinliği Paylaş</button>
           <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="(function(){var el=document.getElementById('att-'+e.id);el.style.display=el.style.display==='none'?'block':'none';if(el.style.display==='block')loadEventAttendees('${e.id}',el);})()">Kimler Geliyor?</button>
           <div id="att-${e.id}" style="display:none;margin-top:8px"></div>
           ${e.qr?`<button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="showQR('${e.id}','${e.title}')">📲 QR Check-in</button>`:''}
@@ -5815,6 +5816,7 @@ if(!window.renderClubTrainings){
           +(mUrl?'<a href="'+mUrl+'" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--or);text-decoration:none">📍 '+(e.location||'Harita')+'</a>':'')
           +'</div></div>'
           +'<button onclick="event.stopPropagation();addToPersonalCalendar('+evJ+')" style="flex-shrink:0;padding:6px 10px;border-radius:8px;border:1.5px solid var(--border);background:none;cursor:pointer;font-size:11px;color:var(--muted)">📅</button>'
+          +'<button title="Paylaş" aria-label="Antrenmanı paylaş" onclick="event.stopPropagation();window.trShareCard&&trShareCard('+evJ+')" style="flex-shrink:0;padding:6px 10px;border-radius:8px;border:1.5px solid var(--border);background:none;cursor:pointer;font-size:11px;color:var(--muted)">📤</button>'
           +'</div>';
       });
       html+='</div></div>';
@@ -12810,6 +12812,7 @@ window.renderClubCalendar = function(eventsArr) {
         <div class="shrink-0 pointer-events-auto">
            ${!isPast ? `<button onclick='addToPersonalCalendar(${JSON.stringify(ev)})' class="p-2 sm:px-[14px] sm:py-[8px] rounded-xl bg-slate-800 text-white text-[11px] font-bold hover:bg-orange-500 transition-colors hidden sm:flex items-center gap-2 shadow-sm"><span class="text-sm">📅</span> Takvime Ekle</button>
            <button onclick='addToPersonalCalendar(${JSON.stringify(ev)})' class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-800 text-white hover:bg-orange-500 sm:hidden shadow-sm">📅</button>` : ''}
+           ${!isPast ? `<button onclick='window.trShareCard&&trShareCard(${JSON.stringify(ev).replace(/'/g, "&#39;")})' title="Paylaş" aria-label="Antrenmanı paylaş" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-orange-500 hover:text-white shadow-sm ml-2">📤</button>` : ''}
         </div>
       </div>`;
   });

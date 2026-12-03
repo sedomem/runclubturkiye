@@ -7280,7 +7280,7 @@ function renderBlogPreview(){const el=document.getElementById('home-blog');if(el
 function blogCard(p){
   const katIcons={'Haber':'📰','Sağlık':'💚','Teknoloji':'💻','Yarış':'🏆','Antrenman':'🏃','Ürün İnceleme':'⭐'};
   const katIcon=katIcons[p.kategori]||'📰';
-  return`<div class="blog-card${p.featured?' featured-blog-card':''}" onclick="openBlog('${p.id}')"><div class="blog-img">${p.coverUrl?`<img src="${p.coverUrl}" alt="${p.title}" width="400" height="180" loading="lazy"/>`:`<span style="position:relative;z-index:1;font-size:38px">${p.emoji||'\ud83d\udcf0'}</span>`}</div><div class="card-body"><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px">${p.kategori?`<span class="tag tag-or" style="font-size:10px;padding:2px 8px">${katIcon} ${p.kategori}</span>`:''} ${(p.tags||[]).slice(0,2).map(t=>`<span class="tag tag-gy">${t}</span>`).join('')}</div><h3>${p.title}</h3><p style="margin-top:4px">${(p.body||'').substring(0,70)}...</p><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><div style="font-size:11px;color:var(--muted)">\u270d\ufe0f ${p.authorName||'Edit\xf6r'}</div><div style="font-size:11px;color:var(--muted)">\u2764\ufe0f ${p.likes||0}</div></div></div></div>`;}
+  return`<div class="blog-card${p.featured?' featured-blog-card':''}" onclick="openBlog('${p.id}')"><div class="blog-img">${p.coverUrl?`<img src="${p.coverUrl}" alt="${p.title}" width="400" height="180" loading="lazy"/>`:`<span style="position:relative;z-index:1;font-size:38px">${p.emoji||'\ud83d\udcf0'}</span>`}</div><div class="card-body"><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px">${p.kategori?`<span class="tag tag-or" style="font-size:10px;padding:2px 8px">${katIcon} ${p.kategori}</span>`:''} ${(p.tags||[]).slice(0,2).map(t=>`<span class="tag tag-gy">${t}</span>`).join('')}</div><h3>${p.title}</h3><p style="margin-top:4px">${(p.metaDesc||String(p.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()).substring(0,90).replace(/</g,'&lt;')}...</p><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><div style="font-size:11px;color:var(--muted)">\u270d\ufe0f ${p.authorName||'Edit\xf6r'}</div><div style="font-size:11px;color:var(--muted)">\u2764\ufe0f ${p.likes||0}</div></div></div></div>`;}
 window.openBlog=id=>{
   const p=BLOG_POSTS.find(x=>x.id===id);if(!p){console.warn('[openBlog] post bulunamadı:',id);return;}
   const _cu=window.CU;
@@ -7332,7 +7332,7 @@ window.openBlog=id=>{
     ${related.length?`<div class="blog-sb-card"><h4>📰 İlgili Yazılar</h4>${related.map(r=>`<div class="blog-related-item" onclick="openBlog('${r.id}')">${r.coverUrl?`<img class="th" src="${r.coverUrl}" alt="${r.title}" loading="lazy"/>`:`<div class="th">${r.emoji||'📰'}</div>`}<div class="t">${r.title}</div></div>`).join('')}</div>`:''}
     ${renderBlogAdCard()}`;
   nav('blog-detail');
-  if(typeof routerPush==='function')routerPush('blog-detail', p.slug||p.id, p.title+' — RunClubTürkiye', (p.body||'').substring(0,150), p.coverUrl||'');
+  if(typeof routerPush==='function')routerPush('blog-detail', p.slug||p.id, p.title+' — RunClubTürkiye', (p.metaDesc||String(p.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()).substring(0,150), p.coverUrl||'');
   window.injectBlogSchema&&window.injectBlogSchema(p);
   var newsSlug = (p.slug || p.id || '');
   updateSEOMeta(p.metaTitle || p.title || '', p.metaDesc || p.body || '', 'https://www.runclubturkiye.com/haber/' + newsSlug);

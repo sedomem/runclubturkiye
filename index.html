@@ -1795,7 +1795,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
       </div>
       <div class="h26-r">
         <div class="h26-card"><div class="h26-card-h"><b>🏁 Sıradaki yarışlar</b><a onclick="nav('races')">Tümü →</a></div><div id="h26-next"></div></div>
-        <div class="h26-stats"><div><b id="h26-s-races">95</b><span>Yaklaşan yarış</span></div><div><b id="h26-s-clubs">7</b><span>Koşu kulübü</span></div><div><b>81</b><span>İl</span></div><div><b id="h26-s-blog">39</b><span>Rehber yazı</span></div></div>
+        <div class="h26-stats"><div><b id="h26-s-races" data-rc-stat="races">—</b><span>Yaklaşan yarış</span></div><div><b id="h26-s-clubs" data-rc-stat="clubs">—</b><span>Koşu kulübü</span></div><div><b>81</b><span>İl</span></div><div><b id="h26-s-blog" data-rc-stat="blog">—</b><span>Rehber yazı</span></div></div>
       </div>
     </div>
   </section>
@@ -1819,11 +1819,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <!-- IMPACT STATS BAR -->
   <div class="impact-bar">
     <div class="container"><div class="how-stats">
-      <div class="how-stat"><span class="how-stat-n" id="impact-races">100+</span><span class="how-stat-l">Yaklaşan Yarış</span></div>
+      <div class="how-stat"><span class="how-stat-n" id="impact-races" data-rc-stat="races">—</span><span class="how-stat-l">Yaklaşan Yarış</span></div>
       <div class="how-stat-div"></div>
-      <div class="how-stat"><span class="how-stat-n" id="impact-clubs">—</span><span class="how-stat-l">Kulüp</span></div>
+      <div class="how-stat"><span class="how-stat-n" id="impact-clubs" data-rc-stat="clubs">—</span><span class="how-stat-l">Kulüp</span></div>
       <div class="how-stat-div"></div>
-      <div class="how-stat"><span class="how-stat-n" id="impact-blog">—</span><span class="how-stat-l">Rehber Yazı</span></div>
+      <div class="how-stat"><span class="how-stat-n" id="impact-blog" data-rc-stat="blog">—</span><span class="how-stat-l">Rehber Yazı</span></div>
       <div class="how-stat-div"></div>
       <div class="how-stat"><span class="how-stat-n">81</span><span class="how-stat-l">İl</span></div>
       <div class="how-stat-div"></div>
@@ -1966,22 +1966,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   </div></div>
 
 </div>
-<div class="pg" id="pg-events" style="min-height:600px;background:var(--bg);padding-top:20px">
-<div id="pb-events" class="page-banner pb-events"></div>
-<div class="container sec">
-  <h2 style="margin-bottom:18px">🏃 Etkinlikler</h2>
-  <div class="search-wrap"><input type="text" placeholder="Etkinlik veya şehir ara..." oninput="filterEvts(this.value)"/></div>
-  <div class="filter-strip">
-    <button class="filt on" onclick="filterEvtCat('tüm',this)">Tümü</button>
-    <button class="filt" onclick="filterEvtCat('Maraton',this)">Maraton</button>
-    <button class="filt" onclick="filterEvtCat('Trail',this)">Trail</button>
-    <button class="filt" onclick="filterEvtCat('5K/10K',this)">5K/10K</button>
-    <button class="filt" onclick="filterEvtCat('Ultra',this)">Ultra</button>
-  </div>
-  <div class="grid g2" id="events-list"><p id="events-debug" style="color:red;padding:20px;font-size:16px">⏳ Etkinlikler yükleniyor...</p></div>
-</div></div>
-
-<div class="pg" id="pg-events">
+<div class="pg" id="pg-events" style="min-height:600px">
 <div id="pb-events" class="page-banner pb-events"></div>
 <div class="container sec">
   <h2 style="margin-bottom:18px">🏃 Etkinlikler</h2>
@@ -5121,7 +5106,7 @@ function renderHomeData(){
           </div>
         </div>`;
       } else {
-        hc.innerHTML='<p style="color:var(--muted);font-size:13px;padding:20px 0">Henüz kulüp eklenmemiş veya görüntüleme yetkiniz yok.</p>';
+        hc.innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="es-icon">🏃</div><h3>Henüz kulüp listelenmiyor</h3><p>İlk koşu grubunu sen kur, kulüpler burada görünsün.</p><button class="btn btn-or btn-sm" onclick="openAuth(\'groupadmin\')">Grup Kur →</button></div>';
       }
     }
   }
@@ -16326,7 +16311,7 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
     var up=upcoming();
     var set=function(id,v){var e=document.getElementById(id);if(e&&v)e.textContent=v;};
     set('h26-s-races',up.length||'');set('h26-s-clubs',(window.CLUBS||[]).length||'');set('h26-s-blog',(window.BLOG_POSTS||[]).length||'');
-    if(!up.length){el.innerHTML='<p style="color:rgba(255,255,255,.6);font-size:14px;padding:8px">Yarış takvimi yükleniyor…</p>';return;}
+    if(!up.length){el.innerHTML=(Date.now()-(window.__rcBoot||0)<10000)?'<p style="color:rgba(255,255,255,.6);font-size:14px;padding:8px">Yarış takvimi yükleniyor…</p>':'<p style="color:rgba(255,255,255,.7);font-size:14px;padding:8px">Şu an listelenen yaklaşan yarış yok. <a onclick="nav(\'races\')" style="color:var(--or);cursor:pointer">Yarış takvimine bak →</a></p>';return;}
     el.innerHTML=up.slice(0,4).map(function(r){
       var d=new Date(r.date),days=Math.round((d-today())/864e5);
       var inn=days===0?'Bugün':days===1?'Yarın':days+' gün';
@@ -18765,5 +18750,36 @@ window.helpReply=async function(id){
 })();
 </script>
 
+<script id="rc-stats-single-source">
+// Kullanıcıya gösterilen sayılar TEK yerden hesaplanır; sayfadaki tüm [data-rc-stat] alanları buradan boyanır.
+window.__rcBoot=window.__rcBoot||Date.now();
+window.rcStats=function(){
+  var t=new Date().toISOString().slice(0,10);
+  return {
+    races:(window.RACES||[]).filter(function(r){return (r.date||'')>=t;}).length,
+    clubs:(window.CLUBS||[]).length,
+    blog:(window.BLOG_POSTS||[]).length
+  };
+};
+window.rcPaintStats=function(){
+  var st=window.rcStats();
+  document.querySelectorAll('[data-rc-stat]').forEach(function(el){
+    var v=st[el.getAttribute('data-rc-stat')];
+    var txt=v>0?String(v):'—';
+    if(el.textContent!==txt)el.textContent=txt;
+  });
+};
+window.updateImpactStats=window.rcPaintStats;
+window.renderFirsatStats=function(){
+  var el=document.getElementById('fp-stats');if(!el)return;
+  var st=window.rcStats(),f=function(v){return v>0?v:'—';};
+  el.innerHTML='<div><b>'+f(st.clubs)+'</b><span>koşu kulübü</span></div><div><b>'+f(st.races)+'</b><span>yaklaşan yarış</span></div><div><b>'+f(st.blog)+'</b><span>rehber &amp; haber</span></div><div><b>81</b><span>ilde koşucu</span></div>';
+};
+(function(){
+  var n=0;(function tick(){window.rcPaintStats();if(n++<60)setTimeout(tick,700);})();
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)window.rcPaintStats();});
+  window.addEventListener('load',function(){setTimeout(window.rcPaintStats,300);});
+})();
+</script>
 </body>
 </html>

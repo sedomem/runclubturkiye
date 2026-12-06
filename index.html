@@ -6651,7 +6651,7 @@ window.RD=(function(){
   function plan(r,catIdx){
     const cs=cats(r).filter(c=>c.km>0);const c=cs[catIdx]||cs[0];
     if(!c)return'<p class="rd-muted">Mesafe bilgisi girildiğinde plan otomatik oluşur.</p>';
-    const t=type(r),bk=band(c.km,t),B=BANDS[bk];
+    const t=/road|yol|halk|asfalt/i.test(c.name)?'road':type(r),bk=band(c.km,t),B=BANDS[bk];
     const peak=bk==='ultra'?Math.min(45,Math.max(25,Math.round(c.km*0.55))):B.peak;
     const dl=daysLeft(r.date);
     if(dl!==null&&dl<0)return'<p class="rd-muted">Bu yarış tamamlandı.</p>';
@@ -6665,12 +6665,12 @@ window.RD=(function(){
       if(wl===1){ph='Yarış haftası';lr='Yarış: '+c.name;q='2 kısa kolay koşu + 4×20 sn hızlanma';}
       else if(wl<=taper+1){ph='Azaltma';lr=Math.round(peak*(wl===2?0.6:0.75))+' km';q='Yarış temposunda kısa tekrarlar (toplam '+(c.km>21?'6–8':'3–5')+' km)';}
       else{
-        const build=n-taper-1,k=i/(Math.max(1,build-1));
-        ph=k<0.34?'Temel':k<0.75?'Gelişim':'Zirve';
+        const build=n-taper-1,k=short?0.5:i/(Math.max(1,build-1));
+        ph=short?'Koruma':k<0.34?'Temel':k<0.75?'Gelişim':'Zirve';
         let v=B.base+(peak-B.base)*Math.min(1,k);if((i+1)%4===0)v*=0.8;
         lr=Math.round(v)+' km'+(t!=='road'?' (arazi)':'');q=ph==='Temel'?'Kolay koşu + 6×20 sn hızlanma':B.q[i%B.q.length];
       }
-      rows.push('<tr><td><b>'+(i+1)+'</b></td><td><span class="rd-ph rd-ph-'+(ph==='Temel'?'a':ph==='Gelişim'?'b':ph==='Zirve'?'c':'d')+'">'+ph+'</span></td><td>'+esc(q)+(t!=='road'&&ph!=='Yarış haftası'&&i%2?' · yokuş/iniş çalışması':'')+'</td><td>'+esc(lr)+'</td></tr>');
+      rows.push('<tr><td><b>'+(i+1)+'</b></td><td><span class="rd-ph rd-ph-'+(ph==='Temel'?'a':ph==='Gelişim'||ph==='Koruma'?'b':ph==='Zirve'?'c':'d')+'">'+ph+'</span></td><td>'+esc(q)+(t!=='road'&&ph!=='Yarış haftası'&&i%2?' · yokuş/iniş çalışması':'')+'</td><td>'+esc(lr)+'</td></tr>');
     }
     return '<div class="rd-plan-head"><div><b>'+esc(c.name)+'</b> için '+n+' haftalık plan</div><div class="rd-muted">Haftada '+B.s+' koşu · '+(dl!==null?'yarışa '+dl+' gün kaldı':'')+'</div></div>'
       +(short?'<div class="rd-note">⚠ Kalan süre ideal hazırlık süresinden ('+B.w+' hafta) kısa. Mevcut kondisyonunu korumaya odaklan, uzun koşuyu ani artırma.</div>':'')
@@ -14829,11 +14829,12 @@ body.is-guest div.guest-only{display:flex!important}
 }
 </style>
 <style id="race-v2">
+#pg-race-detail{overflow:visible!important;overflow-x:clip!important}
 #pg-race-detail .container{max-width:1180px}
 .rd{--rd-r:16px}
 .rd-hero{position:relative;border-radius:var(--rd-r);overflow:hidden;min-height:260px;aspect-ratio:21/8;background:linear-gradient(135deg,#1a1410,#3a2418)}
 .rd-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.rd-hero-ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:28px 32px;background:linear-gradient(180deg,rgba(0,0,0,0) 25%,rgba(0,0,0,.78) 100%);color:#fff}
+.rd-hero-ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:28px 32px;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.35) 45%,rgba(0,0,0,.85) 100%);color:#fff}
 .rd-badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .rd-b{font-size:11.5px;font-weight:700;letter-spacing:.3px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);color:#fff}
 .rd-b-cd{background:var(--or)}.rd-b-f{background:#f59e0b;color:#1a1a1a}
@@ -14852,7 +14853,7 @@ body.is-guest div.guest-only{display:flex!important}
 .rd-full{display:block;width:100%;text-align:center;margin-bottom:10px;text-decoration:none;box-sizing:border-box}
 .rd-btns{display:flex;gap:8px;margin-top:8px}.rd-btns>*{flex:1}
 .rd-btns .social-btn{justify-content:center;font-size:13px}
-.rd-btn{width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;transition:.15s}
+.rd-btn{width:100%;white-space:nowrap;padding:10px 8px;border-radius:10px;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;transition:.15s}
 .rd-btn:hover{border-color:var(--or)}
 #rd-going.on{background:var(--or);border-color:var(--or);color:#fff}
 #rd-going span{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:rgba(0,0,0,.08);font-size:11.5px}

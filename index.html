@@ -4048,8 +4048,20 @@ Bilgiyi UYDURMA; bulamadığın alanı boş bırak. Ücretleri ₺ ile, saatleri
 En sonda SADECE şu JSON'u ver (öncesinde/sonrasında açıklama yazma):
 `+JSON.stringify(Object.assign({   "yaris_adi": "Yarışın tam adı",   "tarih": "YYYY-MM-DD",   "konum": "Şehir / Mekan",   "mesafe": "42 km",   "hakkinda": "Yarış hakkında 3-5 cümle açıklama. Türkçe olsun.",   "web_sitesi": "https://...",   "telefon": "",   "email": "",   "iletisim": "Kayıt ve bilgi için iletişim bilgisi",   "gorsel_url": "",   "tur": "road | trail | ultra | night (yol, patika, ultra trail, gece koşusu)",   "baslangic_saati": "07:00",   "ucret": "Mesafe bazında kayıt ücretleri, örn: 42K ₺800 · 10K ₺400",   "son_kayit": "YYYY-MM-DD",   "kayit_linki": "https://...",   "mesafe_detaylari": "Her satır: Ad | Tırmanış | Kesme süresi | Start | Ücret",   "program": "Her satır: YYYY-MM-DD | Saat | Etkinlik | Yer (kit dağıtımı, startlar, ödül töreni)",   "zorunlu_ekipman": "Her satıra bir madde",   "parkur": "Parkur zemini, tırmanış, su istasyonları",   "ulasim": "Ulaşım, servis, konaklama bilgisi" },{kaynaklar:['kullandığın kaynak URL\'leri'],uyarilar:'kaynaklar arası çelişkiler / teyit edilemeyenler'}),null,1);
   try{
-    const resp=await fetch(CF_WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:4000,tools:[{type:'web_search_20250305',name:'web_search',max_uses:6}],messages:[{role:'user',content:prompt}]})});
-    if(!resp.ok)throw new Error('Sunucu HTTP '+resp.status);
+    // API key — önce input'tan, sonra sessionStorage'dan al
+    const apiKey=document.getElementById('ai-api-key')?.value?.trim()||
+                 sessionStorage.getItem('rct_api_key')||'';
+    const workerUrl=typeof CF_WORKER_URL!=='undefined'?CF_WORKER_URL:'';
+    const payload={model:'claude-haiku-5-5-20251001',max_tokens:4000,tools:[{type:'web_search_20250305',name:'web_search',max_uses:6}],messages:[{role:'user',content:prompt}]};
+    let resp;
+    if(apiKey){
+      resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','anthropic-version':'2023-06-01','x-api-key':apiKey,'anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(payload)});
+    } else if(workerUrl){
+      resp=await fetch(workerUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    } else {
+      throw new Error('API Key gerekli. Yukarıdaki alana Anthropic API key girin (sk-ant-...)');
+    }
+    if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+resp.status);}
     const data=await resp.json();
     if(data.error)throw new Error(data.error.message||'AI hatası');
     const blocks=data.content||[];
@@ -4137,7 +4149,7 @@ Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
       const resp=await fetch(workerUrl,{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2000,messages:[{role:'user',content:prompt}]})
+        body:JSON.stringify({model:'claude-haiku-5-5-20251001',max_tokens:2000,messages:[{role:'user',content:prompt}]})
       });
       if(!resp.ok)throw new Error(`Worker HTTP ${resp.status}`);
       const data=await resp.json();
@@ -4153,7 +4165,7 @@ Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
           'anthropic-dangerous-direct-browser-access':'true'
         },
         body:JSON.stringify({
-          model:'claude-haiku-4-5-20251001',
+          model:'claude-haiku-5-5-20251001',
           max_tokens:2000,
           messages:[{role:'user',content:prompt}]
         })
@@ -4231,7 +4243,7 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma:
       const resp=await fetch(CF_WORKER_URL,{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt,model:'claude-haiku-4-5-20251001',max_tokens:1500})
+        body:JSON.stringify({prompt,model:'claude-haiku-5-5-20251001',max_tokens:1500})
       });
       if(!resp.ok)throw new Error(`Worker HTTP ${resp.status}`);
       const data=await resp.json();
@@ -4242,7 +4254,7 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma:
       if(apiKey)headers['x-api-key']=apiKey;
       const resp=await fetch('https://api.anthropic.com/v1/messages',{
         method:'POST',headers,
-        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:1500,messages:[{role:'user',content:prompt}]})
+        body:JSON.stringify({model:'claude-haiku-5-5-20251001',max_tokens:1500,messages:[{role:'user',content:prompt}]})
       });
       if(!resp.ok){
         const err=await resp.json().catch(()=>({}));

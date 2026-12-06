@@ -6649,7 +6649,7 @@ window.RD=(function(){
   };
   function band(km,t){if(km>42.3||t==='ultra'&&km>30)return'ultra';if(km>21.2)return'b42';if(km>10.5)return'b21';if(km>5.5)return'b10';return'b5';}
   function plan(r,catIdx){
-    const cs=cats(r).filter(c=>c.km>0);const c=cs[catIdx]||cs[0];
+    const cs=cats(r).filter(c=>c.km>=3);const c=cs[catIdx]||cs[0];
     if(!c)return'<p class="rd-muted">Mesafe bilgisi girildiğinde plan otomatik oluşur.</p>';
     const t=/road|yol|halk|asfalt/i.test(c.name)?'road':type(r),bk=band(c.km,t),B=BANDS[bk];
     const peak=bk==='ultra'?Math.min(45,Math.max(25,Math.round(c.km*0.55))):B.peak;
@@ -6716,8 +6716,8 @@ window.rdTop=function(r,liked){
     r.startTime?['Start saati',r.startTime]:null,
     ['Konum',r.location||'—'],
     ['Tür',R.TYPES[t]],
-    cs.length?['Mesafeler',cs.map(c=>c.name).join(' · ')]:null,
-    ['Kayıt ücreti',r.fee||'Henüz açıklanmadı'],
+    cs.length?['Mesafeler',r.distance||cs.map(c=>c.name).join(' · ')]:null,
+    ['Kayıt ücreti',(()=>{const f=cs.map(c=>parseFloat(String(c.fee||'').replace(/[^\d,]/g,'').replace(',','.'))).filter(x=>x>0);if(f.length>1&&/₺/.test(cs.map(c=>c.fee).join(''))){const L=x=>'₺'+Math.round(x).toLocaleString('tr-TR');return L(Math.min(...f))+' – '+L(Math.max(...f));}return r.fee||'Henüz açıklanmadı';})()],
     ['Son kayıt',r.regDeadline?R.fmt(r.regDeadline):'Henüz açıklanmadı']
   ].filter(Boolean);
   // Program: güne göre grupla
@@ -6726,10 +6726,10 @@ window.rdTop=function(r,liked){
     :'<p class="rd-muted">Detaylı yarış programı organizatör tarafından henüz açıklanmadı.'+(web?' Güncel bilgi için <a href="'+e(web)+'" target="_blank" rel="noopener nofollow">resmi siteyi</a> kontrol et.':'')+'</p>';
   const distHtml=cs.length?'<div class="rd-dists">'+cs.map((c,i)=>'<div class="rd-dist"><div class="rd-dist-n">'+e(c.name)+'</div>'
       +'<div class="rd-dist-m">'+[c.km?['Mesafe',(+c.km).toLocaleString('tr-TR')+' km']:null,c.elev?['Tırmanış',c.elev]:null,c.cutoff?['Kesme süresi',c.cutoff]:null,c.start?['Start',c.start]:null,c.fee?['Ücret',c.fee]:null].filter(Boolean).map(x=>'<div><span>'+x[0]+'</span><b>'+e(x[1])+'</b></div>').join('')+'</div>'
-      +(c.km?'<button class="rd-link" onclick="RD.setPlan(\''+r.id+'\','+cs.filter(x=>x.km>0).indexOf(c)+');document.getElementById(\'rd-s-plan\').scrollIntoView({behavior:\'smooth\'})">Antrenman planı →</button>':'')+'</div>').join('')+'</div>'
+      +(c.km>=3?'<button class="rd-link" onclick="RD.setPlan(\''+r.id+'\','+cs.filter(x=>x.km>=3).indexOf(c)+');document.getElementById(\'rd-s-plan\').scrollIntoView({behavior:\'smooth\'})">Antrenman planı →</button>':'')+'</div>').join('')+'</div>'
     :'<p class="rd-muted">Mesafe bilgisi henüz açıklanmadı.</p>';
   const mapSrc=/\/maps\/embed|output=embed/.test(r.mapUrl||'')?R.url(r.mapUrl):'https://maps.google.com/maps?q='+encodeURIComponent(r.location||r.name)+'&z=13&output=embed';
-  const planCats=cs.filter(c=>c.km>0);
+  const planCats=cs.filter(c=>c.km>=3);
   const gear=R.gear(r);
   const srcs=R.lines(r.sources).map(R.url).filter(Boolean);
   const sec=(id,title,body)=>'<section class="rd-sec" id="rd-s-'+id+'"><h2>'+title+'</h2>'+body+'</section>';
@@ -14879,7 +14879,7 @@ body.is-guest div.guest-only{display:flex!important}
 .rd-link{background:none;border:0;padding:0;color:var(--or);font-weight:700;font-size:13px;cursor:pointer;text-decoration:none}
 .rd-dists{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .rd-dist{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--bg2);display:flex;flex-direction:column;gap:10px}
-.rd-dist-n{font-family:var(--font-head);font-size:22px;color:var(--or);line-height:1.1}
+.rd-dist-n{font-family:var(--font-head);font-size:19px;color:var(--or);line-height:1.1}
 .rd-dist-m{display:grid;gap:6px}.rd-dist-m>div{display:flex;justify-content:space-between;font-size:12.5px}.rd-dist-m span{color:var(--muted)}
 .rd-dist .rd-link{margin-top:auto;text-align:left}
 .rd-day{margin-bottom:16px}.rd-day:last-child{margin:0}

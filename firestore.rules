@@ -81,7 +81,13 @@ service cloud.firestore {
     match /races/{id} {
       allow read: if true;
       allow write: if isSuperAdmin();
-      allow update: if isAuth() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']);
+      // Üyeler: beğeni sayacı veya "Katılacağım" sayacı (yalnızca ±1)
+      allow update: if isAuth() && (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['going'])
+            && (request.resource.data.going == resource.data.get('going', 0) + 1
+                || request.resource.data.going == resource.data.get('going', 0) - 1))
+      );
     }
     match /blog/{id} {
       allow read: if true;

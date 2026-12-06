@@ -27,6 +27,7 @@ function val(v) {
   if (v.integerValue !== undefined) return Number(v.integerValue);
   if (v.doubleValue !== undefined) return v.doubleValue;
   if (v.arrayValue) return (v.arrayValue.values || []).map(val);
+  if (v.mapValue) { const o = {}; Object.entries(v.mapValue.fields || {}).forEach(([k, x]) => { o[k] = val(x); }); return o; }
   return undefined;
 }
 function obj(doc) {
@@ -208,7 +209,7 @@ async function meta(t, s) {
     const url = `${SITE}/yaris/${r.slug || r.id}`;
     const where = r.location || r.city || '';
     const desc = short(`${r.name} — ${where}${r.date ? ', ' + trDate(r.date) : ''}${r.distance ? '. Mesafeler: ' + r.distance : ''}. ${plain(r.about)}`, 158);
-    const ld = { '@context': 'https://schema.org', '@type': 'SportsEvent', name: r.name, description: desc, startDate: r.date, eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', sport: 'Running', image: r.imgUrl || DEFAULT_IMG, location: { '@type': 'Place', name: where || r.name, address: { '@type': 'PostalAddress', addressLocality: where, addressCountry: 'TR' } }, url };
+    const ld = { '@context': 'https://schema.org', '@type': 'SportsEvent', name: r.name, description: desc, startDate: r.date && r.startTime && /^\d{1,2}[:.]\d{2}/.test(r.startTime) ? r.date + 'T' + r.startTime.replace('.', ':').slice(0, 5).padStart(5, '0') + ':00+03:00' : r.date, eventStatus: /iptal/i.test(r.name || '') || r.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', sport: 'Running', image: r.imgUrl || DEFAULT_IMG, location: { '@type': 'Place', name: where || r.name, address: { '@type': 'PostalAddress', addressLocality: where, addressCountry: 'TR' } }, url };
     if (r.website) ld.organizer = { '@type': 'Organization', name: r.name, url: r.website };
     let related = '';
     try {
@@ -223,7 +224,12 @@ async function meta(t, s) {
     } catch (e) { /* ilgili yarışlar alınamazsa sayfa yine de döner */ }
     return {
       title: `${r.name}${r.date ? ' — ' + trDate(r.date) : ''} | ${BRAND}`, desc, url, image: r.imgUrl, jsonld: ld,
-      content: `<nav style="font-size:13px"><a href="/">Ana Sayfa</a> › <a href="/yaris-takvimi">Yarış Takvimi</a></nav><h1>${esc(r.name)}</h1><ul>${r.date ? `<li><b>Tarih:</b> ${esc(trDate(r.date))}</li>` : ''}${where ? `<li><b>Yer:</b> ${esc(where)}</li>` : ''}${r.distance ? `<li><b>Mesafeler:</b> ${esc(r.distance)}</li>` : ''}${r.regDeadline ? `<li><b>Son kayıt:</b> ${esc(trDate(r.regDeadline))}</li>` : ''}${r.fee ? `<li><b>Ücret:</b> ${esc(r.fee)}</li>` : ''}</ul>${r.about ? `<p>${esc(plain(r.about))}</p>` : ''}${r.website ? `<p><a href="${esc(r.website)}" rel="nofollow noopener">Resmi web sitesi</a></p>` : ''}` + related,
+      content: `<nav style="font-size:13px"><a href="/">Ana Sayfa</a> › <a href="/yaris-takvimi">Yarış Takvimi</a></nav><h1>${esc(r.name)}</h1><ul>${r.date ? `<li><b>Tarih:</b> ${esc(trDate(r.date))}</li>` : ''}${where ? `<li><b>Yer:</b> ${esc(where)}</li>` : ''}${r.distance ? `<li><b>Mesafeler:</b> ${esc(r.distance)}</li>` : ''}${r.regDeadline ? `<li><b>Son kayıt:</b> ${esc(trDate(r.regDeadline))}</li>` : ''}${r.fee ? `<li><b>Ücret:</b> ${esc(r.fee)}</li>` : ''}</ul>${r.about ? `<p>${esc(plain(r.about))}</p>` : ''}` +
+        (Array.isArray(r.categories) && r.categories.length ? `<h2>Mesafeler</h2><ul>${r.categories.map(c => `<li>${esc([c.name, c.elev && 'tırmanış ' + c.elev, c.cutoff && 'kesme süresi ' + c.cutoff, c.start && 'start ' + c.start, c.fee].filter(Boolean).join(' · '))}</li>`).join('')}</ul>` : '') +
+        (Array.isArray(r.schedule) && r.schedule.length ? `<h2>Yarış programı</h2><ul>${r.schedule.map(x => `<li>${esc([x.d && trDate(x.d), x.t, x.title, x.place].filter(Boolean).join(' · '))}</li>`).join('')}</ul>` : '') +
+        (r.course ? `<h2>Parkur</h2><p>${esc(r.course)}</p>` : '') +
+        `<p>Bu sayfada yarışa özel antrenman planı, ekipman önerisi, takvime ekleme ve katılım işaretleme bulunur.</p>` +
+        `${r.website ? `<p><a href="${esc(r.website)}" rel="nofollow noopener">Resmi web sitesi</a></p>` : ''}` + related,
     };
   }
   if (t === 'kulup') {

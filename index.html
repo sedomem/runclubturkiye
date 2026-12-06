@@ -3891,6 +3891,7 @@ window.saveRaceFromAdmin=async()=>{
   const aboutVal=(window._quillRaceEditor?window._quillRaceEditor.root.innerHTML:document.getElementById('ar-about').value)||'';
   const slug=name.toLowerCase().replace(/[ğüşıöç]/g,c=>({ğ:'g',ü:'u',ş:'s',ı:'i',ö:'o',ç:'c'})[c]||c).replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
   const data={name,featured:document.getElementById('ar-featured')?.checked||false,date:document.getElementById('ar-date').value||'',location:document.getElementById('ar-loc').value||'',about:aboutVal,contact:document.getElementById('ar-contact').value||'',mapUrl:document.getElementById('ar-map').value||'',website:document.getElementById('ar-web').value||'',phone:document.getElementById('ar-phone').value||'',email:document.getElementById('ar-email').value||'',imgUrl,emoji:'🏆',slug};
+  Object.assign(data,window.raceDetailsFromForm());
   toast('Kaydediliyor...','ok');
   try{
     if(editId){
@@ -3909,6 +3910,29 @@ window.saveRaceFromAdmin=async()=>{
     }
     renderRaceList();renderRacePreview();renderAdminSection('races');
   }catch(e){toast('Kaydedilemedi: '+e.message,'err');}
+};
+
+// Koşucu sayfası detay alanları ↔ admin formu (satır formatı: alanlar " | " ile ayrılır)
+window.raceDetailsFromForm=function(){
+  const v=id=>(document.getElementById(id)?.value||'').trim();
+  const rows=id=>v(id).split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.split('|').map(x=>x.trim()));
+  return{
+    type:v('ar-type'),startTime:v('ar-start'),distance:v('ar-distance'),fee:v('ar-fee'),regDeadline:v('ar-deadline')||(/^\d{4}-/.test(window._arOldDeadline||'')?'':(window._arOldDeadline||'')),regStatus:v('ar-regstatus'),regUrl:v('ar-regurl'),
+    categories:rows('ar-cats').map(a=>{const c={name:a[0]||''};if(a[1])c.elev=a[1];if(a[2])c.cutoff=a[2];if(a[3])c.start=a[3];if(a[4])c.fee=a[4];return c;}).filter(c=>c.name),
+    schedule:rows('ar-sched').map(a=>a.length>=3?{d:a[0],t:a[1],title:a[2],place:a[3]||''}:{d:'',t:a[0]||'',title:a[1]||'',place:''}).filter(x=>x.title),
+    mandatoryGear:v('ar-mgear').split('\n').map(x=>x.trim()).filter(Boolean),
+    course:v('ar-course'),courseUrl:v('ar-courseurl'),logistics:v('ar-logi'),
+    sources:v('ar-sources').split('\n').map(x=>x.trim()).filter(Boolean),verifiedAt:v('ar-verified')
+  };
+};
+window.raceDetailsToForm=function(r){
+  r=r||{};const set=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val||'';};
+  set('ar-type',r.type);set('ar-start',r.startTime);set('ar-distance',r.distance);set('ar-fee',r.fee);
+  window._arOldDeadline=r.regDeadline||'';set('ar-deadline',/^\d{4}-\d{2}-\d{2}$/.test(r.regDeadline||'')?r.regDeadline:'');set('ar-regstatus',r.regStatus);set('ar-regurl',r.regUrl);
+  set('ar-cats',(r.categories||[]).map(c=>[c.name,c.elev,c.cutoff,c.start,c.fee].map(x=>x||'').join(' | ').replace(/( \| )+$/,'')).join('\n'));
+  set('ar-sched',(r.schedule||[]).map(x=>[x.d,x.t,x.title,x.place].map(y=>y||'').join(' | ').replace(/( \| )+$/,'')).join('\n'));
+  set('ar-mgear',(r.mandatoryGear||[]).join('\n'));set('ar-course',r.course);set('ar-courseurl',r.courseUrl);set('ar-logi',r.logistics);
+  set('ar-sources',(r.sources||[]).join('\n'));set('ar-verified',r.verifiedAt);
 };
 
 // Yarış düzenleme formunu doldur
@@ -3935,6 +3959,7 @@ window.openRaceForm=function(editData){
     set('ar-phone',editData.phone); set('ar-email',editData.email); set('ar-img-url',editData.imgUrl);
     if(featEl)featEl.checked=!!editData.featured;
     if(window._quillRaceEditor&&editData.about)window._quillRaceEditor.root.innerHTML=editData.about;
+    window.raceDetailsToForm(editData);
     // Görsel önizleme
     if(editData.imgUrl&&prevEl){
       prevEl.src=editData.imgUrl; prevEl.style.display='block';
@@ -3943,6 +3968,7 @@ window.openRaceForm=function(editData){
     // EKLEME MODU
     if(titleEl)titleEl.textContent='➕ Yarış Ekle';
     if(btnEl)btnEl.textContent='Kaydet';
+    window.raceDetailsToForm({});
     if(window._quillRaceEditor)window._quillRaceEditor.root.innerHTML='';
   }
 };
@@ -3992,8 +4018,19 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma, açıklama ek
   "telefon": "",
   "email": "",
   "iletisim": "Kayıt ve bilgi için iletişim bilgisi",
-  "gorsel_url": ""
-}`;
+  "gorsel_url": "",
+  "tur": "road | trail | ultra | night (yol, patika, ultra trail, gece koşusu)",
+  "baslangic_saati": "07:00",
+  "ucret": "Mesafe bazında kayıt ücretleri, örn: 42K ₺800 · 10K ₺400",
+  "son_kayit": "YYYY-MM-DD",
+  "kayit_linki": "https://...",
+  "mesafe_detaylari": "Her satır: Ad | Tırmanış | Kesme süresi | Start | Ücret",
+  "program": "Her satır: YYYY-MM-DD | Saat | Etkinlik | Yer (kit dağıtımı, startlar, ödül töreni)",
+  "zorunlu_ekipman": "Her satıra bir madde",
+  "parkur": "Parkur zemini, tırmanış, su istasyonları",
+  "ulasim": "Ulaşım, servis, konaklama bilgisi"
+}
+Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
 
   try{
     let raw='';
@@ -4007,7 +4044,7 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma, açıklama ek
       const resp=await fetch(workerUrl,{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt,model:'claude-haiku-4-5-20251001',max_tokens:1000})
+        body:JSON.stringify({prompt,model:'claude-haiku-4-5-20251001',max_tokens:2000})
       });
       if(!resp.ok)throw new Error(`Worker HTTP ${resp.status}`);
       const data=await resp.json();
@@ -4024,7 +4061,7 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma, açıklama ek
         },
         body:JSON.stringify({
           model:'claude-haiku-4-5-20251001',
-          max_tokens:1000,
+          max_tokens:2000,
           messages:[{role:'user',content:prompt}]
         })
       });
@@ -4057,6 +4094,12 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma, açıklama ek
     set('ar-phone',parsed.telefon);
     set('ar-email',parsed.email);
     set('ar-contact',parsed.iletisim);
+    if(/^(road|trail|ultra|night)$/.test(parsed.tur||''))set('ar-type',parsed.tur);
+    set('ar-start',parsed.baslangic_saati);set('ar-distance',parsed.mesafe);set('ar-fee',parsed.ucret);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(parsed.son_kayit||''))set('ar-deadline',parsed.son_kayit);
+    set('ar-regurl',parsed.kayit_linki);set('ar-cats',parsed.mesafe_detaylari);set('ar-sched',parsed.program);
+    set('ar-mgear',parsed.zorunlu_ekipman);set('ar-course',parsed.parkur);set('ar-logi',parsed.ulasim);
+    if(raceUrl)set('ar-sources',raceUrl);
 
     // Mesafe ve hakkında — ar-contact alanı
     if(parsed.mesafe&&document.getElementById('ar-loc')){
@@ -6502,51 +6545,229 @@ window.filterRacesAll=function(){
   const rl=document.getElementById('races-list');
   if(rl)rl.innerHTML=filtered.map(raceCard).join('')||'<p style="color:var(--muted);padding:20px">Yarış bulunamadı.</p>';
 };;
+// ── YARIŞ DETAY v2 — yardımcılar (program, mesafeler, takvim, katılım, antrenman planı, ekipman) ──
+window.RD=(function(){
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const url=u=>{u=String(u||'').trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='https://'+u;return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:'';};
+  const lines=v=>Array.isArray(v)?v.filter(Boolean):String(v||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  const isISO=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
+  const fmt=d=>isISO(d)?(window.fmtTRDate?fmtTRDate(d):d):(d||'');
+  const wday=d=>isISO(d)?new Date(d+'T12:00:00').toLocaleDateString('tr-TR',{weekday:'long'}):'';
+  const daysLeft=d=>isISO(d)?Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5):null;
+  function kmOf(s){
+    s=String(s||'').toLowerCase().replace(',','.');
+    if(/ultra\s*maraton/.test(s)&&!/\d/.test(s))return 50;
+    if(/yar[ıi]\s*maraton|half/.test(s))return 21.1;
+    if(/maraton|marathon/.test(s)&&!/\d/.test(s))return 42.2;
+    const m=s.match(/(\d+(?:\.\d+)?)\s*(k\b|km|k$|kilometre)/)||s.match(/^(\d+(?:\.\d+)?)$/)||s.match(/(\d+(?:\.\d+)?)/);
+    if(!m)return 0;const n=parseFloat(m[1]);
+    if(/\bm\b|metre/.test(s)&&!/km/.test(s)&&n>=100)return n/1000;
+    return n;
+  }
+  function type(r){
+    if(r.type)return r.type;
+    const t=((r.name||'')+' '+(r.distance||'')).toLowerCase();
+    if(/gece|night/.test(t))return'night';
+    if(/ultra/.test(t)&&/trail|patika|dağ|sky|ultra trail/.test(t))return'ultra';
+    if(/trail|patika|dağ|orman|kanyon|sky|adventure|keşif/.test(t))return'trail';
+    if(/ultra/.test(t))return'ultra';
+    return'road';
+  }
+  const TYPES={road:'Yol Koşusu',trail:'Trail / Patika',ultra:'Ultra Trail',night:'Gece Koşusu'};
+  function cats(r){
+    if(Array.isArray(r.categories)&&r.categories.length)return r.categories.map(c=>({...c,km:c.km||kmOf(c.name)}));
+    return String(r.distance||'').split(/[,·/]| ve /).map(s=>s.trim()).filter(Boolean).map(n=>({name:n,km:kmOf(n)}));
+  }
+  function cancelled(r){return r.status==='cancelled'||/iptal/i.test(r.name||'');}
+  function reg(r){
+    const t=today(),dl=r.regDeadline;
+    if(cancelled(r))return{c:'x',t:'Yarış iptal edildi'};
+    if(isISO(r.date)&&r.date<t)return{c:'done',t:'Yarış tamamlandı'};
+    if(r.regStatus==='closed'||(isISO(dl)&&dl<t))return{c:'x',t:'Kayıtlar kapandı'};
+    if(r.regStatus==='open'||isISO(dl))return{c:'ok',t:'Kayıtlar açık'+(isISO(dl)?' · son gün '+fmt(dl):'')};
+    if(r.regStatus==='soon')return{c:'soon',t:'Kayıtlar yakında açılacak'};
+    return null;
+  }
+
+  // ── Takvime ekle ──
+  function cal(id,kind){
+    const r=(window.RACES||[]).find(x=>x.id===id);if(!r||!isISO(r.date))return;
+    const d=r.date.replace(/-/g,''),st=(r.startTime||'').match(/^(\d{1,2})[:.](\d{2})/);
+    const nx=new Date(r.date+'T12:00:00');nx.setDate(nx.getDate()+1);
+    const d2=nx.toISOString().slice(0,10).replace(/-/g,'');
+    const hh=st?String(st[1]).padStart(2,'0')+st[2]+'00':'';
+    const endH=st?String(Math.min(23,+st[1]+(kmOf(r.distance)>30?8:4))).padStart(2,'0')+st[2]+'00':'';
+    const page='https://www.runclubturkiye.com/yaris/'+(r.slug||r.id);
+    const desc=(r.distance?'Mesafeler: '+r.distance+'\n':'')+'Detaylar: '+page;
+    if(kind==='google'){
+      const dates=st?d+'T'+hh+'/'+d+'T'+endH+'&ctz=Europe/Istanbul':d+'/'+d2;
+      window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(r.name)+'&dates='+dates+'&location='+encodeURIComponent(r.location||'')+'&details='+encodeURIComponent(desc),'_blank','noopener');
+    }else{
+      const e=s=>String(s||'').replace(/[\\,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RunClubTurkiye//TR','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:race-'+r.id+'@runclubturkiye.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
+        st?'DTSTART;TZID=Europe/Istanbul:'+d+'T'+hh:'DTSTART;VALUE=DATE:'+d, st?'DTEND;TZID=Europe/Istanbul:'+d+'T'+endH:'DTEND;VALUE=DATE:'+d2,
+        'SUMMARY:'+e(r.name),'LOCATION:'+e(r.location),'DESCRIPTION:'+e(desc),'URL:'+page,
+        'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:'+e(r.name+' yarın!'),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));
+      a.download=(r.slug||'yaris')+'.ics';document.body.appendChild(a);a.click();a.remove();
+      toast('📅 Takvim dosyası indirildi — açınca takvimine eklenir','ok');
+    }
+    const m=document.getElementById('rd-cal-menu');if(m)m.classList.remove('on');
+  }
+
+  // ── Katılacağım ──
+  async function going(id){
+    if(!window.CU){toast('Katılımını işaretlemek için giriş yap','err');if(window.openAuth)openAuth('login');return;}
+    const fb=window._fb,r=(window.RACES||[]).find(x=>x.id===id);if(!r)return;
+    const list=Array.isArray(CU.goingRaces)?CU.goingRaces.slice():[];
+    const on=!list.includes(id);
+    const next=on?list.concat(id):list.filter(x=>x!==id);
+    try{
+      await fb.setDoc(fb.doc(fb.db,'users',CU.uid),{goingRaces:next},{merge:true});
+      CU.goingRaces=next;
+      try{await fb.updateDoc(fb.doc(fb.db,'races',id),{going:fb.increment(on?1:-1)});r.going=Math.max(0,(r.going||0)+(on?1:-1));}catch(e){}
+      paintGoing(r);
+      toast(on?'✓ Katılacaklar listene eklendi':'Katılım işaretin kaldırıldı','ok');
+      if(on&&window.gtag)try{gtag('event','race_going',{race:r.slug||id});}catch(e){}
+    }catch(e){toast('Kaydedilemedi: '+(e.code||e.message),'err');}
+  }
+  function paintGoing(r){
+    const b=document.getElementById('rd-going');if(!b)return;
+    const on=!!(window.CU&&(CU.goingRaces||[]).includes(r.id));
+    b.classList.toggle('on',on);
+    b.innerHTML=(on?'✓ Katılıyorum':'＋ Katılacağım')+(r.going>0?' <span>'+r.going+'</span>':'');
+  }
+
+  // ── Antrenman planı (mesafe + kalan haftaya göre) ──
+  const BANDS={
+    b5:{w:6,base:4,peak:7,s:3,q:['6×400 m hızlı / 400 m yavaş','4×800 m 5K temposu','20 dk tempo koşusu'],tip:'Haftada 3 gün yeterli. Bir gün hız, bir gün kolay, bir gün uzun koşu.'},
+    b10:{w:8,base:6,peak:13,s:4,q:['5×1 km 10K temposu','25 dk eşik koşusu','8×400 m hızlı'],tip:'Kolay koşular konuşabileceğin tempoda olmalı; hızı yalnızca kalite gününde yap.'},
+    b21:{w:10,base:10,peak:19,s:4,q:['3×3 km yarı maraton temposu','40 dk eşik koşusu','6×1 km 10K temposu'],tip:'Uzun koşularda yarışta kullanacağın jel ve suyu dene.'},
+    b42:{w:14,base:16,peak:32,s:5,q:['2×8 km maraton temposu','10×1 km eşik','16 km progresif koşu'],tip:'Haftalık hacmi her hafta %10\'dan fazla artırma; 32 km\'den uzun antrenman koşusu gerekmez.'},
+    ultra:{w:16,base:14,peak:40,s:5,q:['8×2 dk yokuş tekrarı','Cumartesi uzun + Pazar orta (arka arkaya)','3×10 dk eşik'],tip:'Parkurun tırmanışına benzer arazide çalış; inişleri ve yürüyüş tekniğini de antrenmana kat.'}
+  };
+  function band(km,t){if(km>42.3||t==='ultra'&&km>30)return'ultra';if(km>21.2)return'b42';if(km>10.5)return'b21';if(km>5.5)return'b10';return'b5';}
+  function plan(r,catIdx){
+    const cs=cats(r).filter(c=>c.km>0);const c=cs[catIdx]||cs[0];
+    if(!c)return'<p class="rd-muted">Mesafe bilgisi girildiğinde plan otomatik oluşur.</p>';
+    const t=type(r),bk=band(c.km,t),B=BANDS[bk];
+    const peak=bk==='ultra'?Math.min(45,Math.max(25,Math.round(c.km*0.55))):B.peak;
+    const dl=daysLeft(r.date);
+    if(dl!==null&&dl<0)return'<p class="rd-muted">Bu yarış tamamlandı.</p>';
+    let n=dl===null?B.w:Math.max(1,Math.min(B.w,Math.ceil(dl/7)));
+    const short=dl!==null&&n<Math.ceil(B.w*0.6);
+    const taper=bk==='b42'||bk==='ultra'?2:1;
+    const rows=[];
+    for(let i=0;i<n;i++){
+      const wl=n-i; // yarışa kalan hafta
+      let ph,lr,q;
+      if(wl===1){ph='Yarış haftası';lr='Yarış: '+c.name;q='2 kısa kolay koşu + 4×20 sn hızlanma';}
+      else if(wl<=taper+1){ph='Azaltma';lr=Math.round(peak*(wl===2?0.6:0.75))+' km';q='Yarış temposunda kısa tekrarlar (toplam '+(c.km>21?'6–8':'3–5')+' km)';}
+      else{
+        const build=n-taper-1,k=i/(Math.max(1,build-1));
+        ph=k<0.34?'Temel':k<0.75?'Gelişim':'Zirve';
+        let v=B.base+(peak-B.base)*Math.min(1,k);if((i+1)%4===0)v*=0.8;
+        lr=Math.round(v)+' km'+(t!=='road'?' (arazi)':'');q=ph==='Temel'?'Kolay koşu + 6×20 sn hızlanma':B.q[i%B.q.length];
+      }
+      rows.push('<tr><td><b>'+(i+1)+'</b></td><td><span class="rd-ph rd-ph-'+(ph==='Temel'?'a':ph==='Gelişim'?'b':ph==='Zirve'?'c':'d')+'">'+ph+'</span></td><td>'+esc(q)+(t!=='road'&&ph!=='Yarış haftası'&&i%2?' · yokuş/iniş çalışması':'')+'</td><td>'+esc(lr)+'</td></tr>');
+    }
+    return '<div class="rd-plan-head"><div><b>'+esc(c.name)+'</b> için '+n+' haftalık plan</div><div class="rd-muted">Haftada '+B.s+' koşu · '+(dl!==null?'yarışa '+dl+' gün kaldı':'')+'</div></div>'
+      +(short?'<div class="rd-note">⚠ Kalan süre ideal hazırlık süresinden ('+B.w+' hafta) kısa. Mevcut kondisyonunu korumaya odaklan, uzun koşuyu ani artırma.</div>':'')
+      +'<div class="rd-tbl-wrap"><table class="rd-tbl"><thead><tr><th>Hafta</th><th>Dönem</th><th>Kalite antrenmanı</th><th>Uzun koşu</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+      +'<p class="rd-tip">💡 '+esc(B.tip)+' Diğer günler kolay tempoda koşu veya dinlenme.</p>'
+      +'<p class="rd-muted" style="font-size:11.5px">Genel bir hazırlık planıdır. Sağlık durumuna ve seviyene göre uyarla; ağrı varsa dinlen.</p>';
+  }
+  function setPlan(id,idx){
+    const r=(window.RACES||[]).find(x=>x.id===id);if(!r)return;
+    const el=document.getElementById('rd-plan');if(el)el.innerHTML=plan(r,idx);
+    document.querySelectorAll('#rd-plan-chips button').forEach((b,i)=>b.classList.toggle('on',i===idx));
+  }
+
+  // ── Ekipman önerisi ──
+  function gear(r){
+    const t=type(r),km=Math.max(0,...cats(r).map(c=>c.km||0)),m=isISO(r.date)?+r.date.slice(5,7):0;
+    const g=[];
+    if(t==='road'||t==='night')g.push(['👟','Yol koşu ayakkabısı','Yarıştan önce en az 30–50 km kullanılmış olsun; yarış günü yeni ayakkabı giyme.']);
+    else g.push(['👟','Trail ayakkabısı','Tırtıklı taban ve iyi tutuş; ıslak/çamurlu zemin için agresif diş yapısı.']);
+    g.push(['🧦','Teknik koşu çorabı','Pamuksuz, dikişsiz; su toplamayı azaltır.']);
+    g.push(['⌚','GPS saat / telefon','Tempo ve mesafe takibi için.']);
+    if(km>=15||t!=='road')g.push(['🧃','Enerji jeli','Her 40–45 dakikada bir; antrenmanda denediğin markayı kullan.']);
+    if(km>=21)g.push(['🧴','Sürtünme önleyici krem','Koltuk altı, iç bacak ve göğüs için.']);
+    if(t==='trail'||t==='ultra')g.push(['🎒','Koşu yeleği + su matarası','En az 1 litre su taşıyabilecek kapasitede.'],['🧥','Su geçirmez rüzgarlık','Dağda hava hızlı değişir.']);
+    if(t==='ultra'||km>=40)g.push(['🧂','Tuz / elektrolit tableti','Uzun sürede kramp riskini azaltır.'],['🥢','Batonlar (isteğe bağlı)','Uzun tırmanışlarda bacakları korur.'],['🩹','İlk yardım: termal battaniye, düdük','Çoğu ultra yarışta zorunludur.']);
+    if(t==='night'||t==='ultra')g.push(['🔦','Kafa lambası + yedek pil','Karanlıkta görmek ve görünmek için.']);
+    if([11,12,1,2,3].includes(m))g.push(['🧤','Bere, eldiven, termal içlik','Kış koşusu: start öncesi ısınmak için katman giy.']);
+    if([6,7,8].includes(m))g.push(['🧢','Şapka, güneş kremi, gözlük','Sıcakta güneşten korunma.']);
+    return g;
+  }
+
+  return{esc,url,lines,fmt,wday,daysLeft,isISO,kmOf,type,TYPES,cats,reg,cancelled,cal,going,paintGoing,plan,setPlan,gear,today};
+})();
+
+window.rdTop=function(r,liked){
+  const R=window.RD,e=R.esc,t=R.type(r),cs=R.cats(r),dl=R.daysLeft(r.date),rg=R.reg(r);
+  const web=R.url(r.website),regUrl=R.url(r.regUrl)||web;
+  const sched=Array.isArray(r.schedule)?r.schedule:[];
+  const mand=R.lines(r.mandatoryGear);
+  const cd=R.cancelled(r)?'İptal':dl===null?'':dl<0?'Tamamlandı':dl===0?'Bugün!':dl===1?'Yarın!':dl+' gün kaldı';
+  const facts=[
+    ['Tarih',(R.fmt(r.date)||'—')+(R.wday(r.date)?', '+R.wday(r.date):'')],
+    r.startTime?['Start saati',r.startTime]:null,
+    ['Konum',r.location||'—'],
+    ['Tür',R.TYPES[t]],
+    cs.length?['Mesafeler',cs.map(c=>c.name).join(' · ')]:null,
+    ['Kayıt ücreti',r.fee||'Henüz açıklanmadı'],
+    ['Son kayıt',r.regDeadline?R.fmt(r.regDeadline):'Henüz açıklanmadı']
+  ].filter(Boolean);
+  // Program: güne göre grupla
+  const days={};sched.forEach(s=>{(days[s.d||'']=days[s.d||'']||[]).push(s);});
+  const progHtml=sched.length?Object.keys(days).sort().map(d=>'<div class="rd-day"><div class="rd-day-h">'+(d?e(R.fmt(d))+' <span>'+e(R.wday(d))+'</span>':'Program')+'</div>'+days[d].map(s=>'<div class="rd-ev"><div class="rd-ev-t">'+e(s.t||'')+'</div><div><b>'+e(s.title||'')+'</b>'+(s.place?'<div class="rd-muted">'+e(s.place)+'</div>':'')+'</div></div>').join('')+'</div>').join('')
+    :'<p class="rd-muted">Detaylı yarış programı organizatör tarafından henüz açıklanmadı.'+(web?' Güncel bilgi için <a href="'+e(web)+'" target="_blank" rel="noopener nofollow">resmi siteyi</a> kontrol et.':'')+'</p>';
+  const distHtml=cs.length?'<div class="rd-dists">'+cs.map((c,i)=>'<div class="rd-dist"><div class="rd-dist-n">'+e(c.name)+'</div>'
+      +'<div class="rd-dist-m">'+[c.km?['Mesafe',(+c.km).toLocaleString('tr-TR')+' km']:null,c.elev?['Tırmanış',c.elev]:null,c.cutoff?['Kesme süresi',c.cutoff]:null,c.start?['Start',c.start]:null,c.fee?['Ücret',c.fee]:null].filter(Boolean).map(x=>'<div><span>'+x[0]+'</span><b>'+e(x[1])+'</b></div>').join('')+'</div>'
+      +(c.km?'<button class="rd-link" onclick="RD.setPlan(\''+r.id+'\','+cs.filter(x=>x.km>0).indexOf(c)+');document.getElementById(\'rd-s-plan\').scrollIntoView({behavior:\'smooth\'})">Antrenman planı →</button>':'')+'</div>').join('')+'</div>'
+    :'<p class="rd-muted">Mesafe bilgisi henüz açıklanmadı.</p>';
+  const mapSrc=/\/maps\/embed|output=embed/.test(r.mapUrl||'')?R.url(r.mapUrl):'https://maps.google.com/maps?q='+encodeURIComponent(r.location||r.name)+'&z=13&output=embed';
+  const planCats=cs.filter(c=>c.km>0);
+  const gear=R.gear(r);
+  const srcs=R.lines(r.sources).map(R.url).filter(Boolean);
+  const sec=(id,title,body)=>'<section class="rd-sec" id="rd-s-'+id+'"><h2>'+title+'</h2>'+body+'</section>';
+  const navItems=[['about','Genel Bakış'],['dist','Mesafeler'],['prog','Program'],['course','Parkur'],['plan','Antrenman'],['gear','Ekipman'],['info','Ulaşım & İletişim'],['disc','Yorumlar']];
+  return '<div class="rd">'
+   +'<div class="rd-hero">'+(r.imgUrl?'<img src="'+e(r.imgUrl)+'" alt="'+e(r.name)+'" width="1200" height="630"/>':'')
+     +'<div class="rd-hero-ov"><div class="rd-badges"><span class="rd-b rd-b-'+t+'">'+R.TYPES[t]+'</span>'+(cd?'<span class="rd-b rd-b-cd">'+cd+'</span>':'')+(r.featured?'<span class="rd-b rd-b-f">Öne çıkan</span>':'')+'</div>'
+     +'<h1 class="rd-title">'+e(r.name)+'</h1><div class="rd-sub"><span>'+e(R.fmt(r.date)||'')+(r.startTime?' · '+e(r.startTime):'')+'</span><span>'+e(r.location||'')+'</span></div></div></div>'
+   +'<div class="rd-grid"><aside class="rd-side"><div class="rd-card rd-act">'
+     +(dl!==null&&dl>=0&&!R.cancelled(r)?'<div class="rd-cd"><b>'+(dl===0?'Bugün':dl)+'</b>'+(dl===0?'':'<span>gün kaldı</span>')+'</div>':'')
+     +(rg?'<div class="rd-reg rd-reg-'+rg.c+'">'+e(rg.t)+'</div>':'')
+     +(regUrl&&!(rg&&(rg.c==='done'||rg.c==='x'))?'<a class="btn btn-or rd-full" href="'+e(regUrl)+'" target="_blank" rel="noopener nofollow">Kayıt ol / Resmi site →</a>':'')
+     +'<div class="rd-btns"><button class="rd-btn" id="rd-going" onclick="RD.going(\''+r.id+'\')"></button>'
+     +'<div class="rd-calw"><button class="rd-btn" onclick="event.stopPropagation();document.getElementById(\'rd-cal-menu\').classList.toggle(\'on\')">📅 Takvime ekle</button><div class="rd-cal-menu" id="rd-cal-menu"><button onclick="RD.cal(\''+r.id+'\',\'google\')">Google Takvim</button><button onclick="RD.cal(\''+r.id+'\',\'ics\')">Apple / Outlook (.ics)</button></div></div></div>'
+     +'<div class="rd-btns"><button class="social-btn'+(liked?' liked':'')+'" id="race-like-btn-'+r.id+'" onclick="likeRace(\''+r.id+'\',this)">'+(liked?'❤️':'🤍')+' Beğen ('+(r.likes||0)+')</button><button class="social-btn" onclick="shareRace(\''+r.id+'\',\''+e(r.name)+'\')">🔗 Paylaş</button></div>'
+     +'</div><div class="rd-card rd-facts">'+facts.map(f=>'<div><span>'+f[0]+'</span><b>'+e(f[1])+'</b></div>').join('')+'</div></aside>'
+   +'<div class="rd-main"><nav class="rd-nav">'+navItems.map(n=>'<a href="#rd-s-'+n[0]+'" onclick="event.preventDefault();document.getElementById(\'rd-s-'+n[0]+'\').scrollIntoView({behavior:\'smooth\'})">'+n[1]+'</a>').join('')+'</nav>'
+   +sec('about','Genel Bakış',r.about?'<div class="blog-body-content rd-about">'+r.about+'</div>':'<p class="rd-muted">Açıklama yakında eklenecek.</p>')
+   +sec('dist','Mesafeler',distHtml)
+   +sec('prog','Yarış Programı',progHtml)
+   +sec('course','Parkur & Harita',(r.course?'<p class="rd-p">'+e(r.course).replace(/\n/g,'<br>')+'</p>':'')+(R.url(r.courseUrl)?'<p><a class="rd-link" href="'+e(R.url(r.courseUrl))+'" target="_blank" rel="noopener nofollow">Parkur haritası / GPX →</a></p>':'')
+       +'<div class="rd-map"><iframe src="'+e(mapSrc)+'" loading="lazy" title="'+e(r.location||r.name)+' haritası" referrerpolicy="no-referrer-when-downgrade"></iframe></div><a class="rd-link" href="https://www.google.com/maps/search/'+encodeURIComponent(r.location||r.name)+'" target="_blank" rel="noopener">Google Haritalar\'da aç →</a>')
+   +sec('plan','Antrenman Planı',(planCats.length>1?'<div class="rd-chips" id="rd-plan-chips">'+planCats.map((c,i)=>'<button class="'+(i===0?'on':'')+'" onclick="RD.setPlan(\''+r.id+'\','+i+')">'+e(c.name)+'</button>').join('')+'</div>':'')+'<div id="rd-plan">'+R.plan(r,0)+'</div>')
+   +sec('gear','Ekipman',(mand.length?'<div class="rd-mand"><h3>Organizasyonun zorunlu tuttuğu ekipman</h3><ul>'+mand.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'')
+       +'<h3 class="rd-h3">Önerilen ekipman</h3><div class="rd-gear">'+gear.map(g=>'<div><span>'+g[0]+'</span><div><b>'+e(g[1])+'</b><p>'+e(g[2])+'</p></div></div>').join('')+'</div>')
+   +sec('info','Ulaşım & İletişim',(r.logistics?'<p class="rd-p">'+e(r.logistics).replace(/\n/g,'<br>')+'</p>':'')
+       +'<div class="rd-contact">'+(web?'<a href="'+e(web)+'" target="_blank" rel="noopener nofollow">🌐 '+e(web.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))+'</a>':'')+(r.email?'<a href="mailto:'+e(r.email)+'">✉ '+e(r.email)+'</a>':'')+(r.phone?'<a href="tel:'+e(r.phone)+'">☎ '+e(r.phone)+'</a>':'')+(r.contact?'<span>'+e(r.contact)+'</span>':'')+'</div>'
+       +(srcs.length||r.verifiedAt?'<p class="rd-src">'+(r.verifiedAt?'Bilgiler '+e(R.fmt(r.verifiedAt))+' tarihinde organizatör kaynaklarından kontrol edildi. ':'')+(srcs.length?'Kaynak: '+srcs.map((s,i)=>'<a href="'+e(s)+'" target="_blank" rel="noopener nofollow">'+e(s.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])+'</a>').join(', '):'')+' Yarış öncesi resmi siteden son durumu teyit etmeni öneririz.</p>':'<p class="rd-src">Yarış öncesi resmi siteden son durumu teyit etmeni öneririz.</p>'));
+   // Not: .rd-main / .rd-grid / .rd kapanışları openRace içinde, yorum kartından sonra yapılır.
+};
+document.addEventListener('click',e=>{const m=document.getElementById('rd-cal-menu');if(m&&m.classList.contains('on')&&!e.target.closest('.rd-calw'))m.classList.remove('on');});
+
 window.openRace=id=>{
   const r=RACES.find(x=>x.id===id);if(!r)return;
   const liked=window.CU&&localStorage.getItem('rlk_'+r.id+'_'+(window.CU?.uid||''));
-  document.getElementById('race-detail-content').innerHTML=`
-    <div class="card" style="overflow:hidden;margin-bottom:20px">
-      <div style="width:100%;padding-top:52.5%;background:linear-gradient(135deg,#0d1a0d,#1a3d1a);position:relative;overflow:hidden">
-        ${r.imgUrl?`<img src="${r.imgUrl}" alt="${r.name}" width="820" height="430" loading="lazy" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0"/>`:`<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:80px">${r.emoji||'\ud83c\udfc6'}</span>`}
-      </div>
-      <div style="padding:28px">
-        <h2 style="font-size:26px;margin-bottom:10px;font-family:var(--font-head)">${r.name}</h1>
-        <div class="ev-meta" style="margin-bottom:16px">
-          <span class="meta">📅 ${r.date||'—'}</span>
-          <span class="meta">📍 ${r.location||'—'}</span>
-          ${r.distance?`<span class="meta">🏃 ${r.distance}</span>`:''}
-          ${r.fee?`<span class="meta" style="color:#059669;font-weight:700">💰 ${r.fee}</span>`:''}
-          ${r.regDeadline?`<span class="meta" style="color:#dc2626;font-weight:700">⏰ Son: ${r.regDeadline}</span>`:''}
-        </div>
-        ${r.about?`<div class="blog-body-content" style="font-size:15px;line-height:1.85;color:var(--text);margin-bottom:20px">${r.about}</div>`:''}
-        <!-- İletişim & Link Bilgileri -->
-        ${(r.website||r.email||r.phone||r.contact)?`
-        <div style="background:var(--bg2);border-radius:12px;padding:16px 20px;margin-bottom:20px;border:1px solid var(--border)">
-          <h3 style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--dark2);text-transform:uppercase;letter-spacing:.5px">📋 İletişim & Bilgi</h3>
-          <div style="display:flex;flex-direction:column;gap:10px">
-            ${r.website?`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="color:var(--or);font-size:16px">🌐</span><a href="${r.website.startsWith('http')?r.website:'https://'+r.website}" target="_blank" rel="noopener noreferrer" style="color:var(--or);font-weight:600;text-decoration:none">${r.website}</a></div>`:''}
-            ${r.email?`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="font-size:16px">📧</span><a href="mailto:${r.email}" style="color:var(--text)">${r.email}</a></div>`:''}
-            ${r.phone?`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="font-size:16px">📞</span><a href="tel:${r.phone}" style="color:var(--text)">${r.phone}</a></div>`:''}
-            ${r.contact?`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="font-size:16px">ℹ️</span><span style="color:var(--muted2)">${r.contact}</span></div>`:''}
-          </div>
-        </div>`:''}
-        <!-- Butonlar -->
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px">
-          ${r.mapUrl?`<button class="btn btn-ghost" onclick="window.open('${r.mapUrl}','_blank')">🗺 Haritada Gör</button>`:`<button class="btn btn-ghost" onclick="window.open('https://www.google.com/maps/search/${encodeURIComponent(r.location||'')}','_blank')">🗺 Haritada Gör</button>`}
-          ${r.website?`<button class="btn btn-or" onclick="window.open('${r.website.startsWith('http')?r.website:'https://'+r.website}','_blank')">🔗 Web Sitesi</button>`:''}
-          ${r.report&&(r.report.ozet||r.report.parkurPuan||r.report.teknik)?`<button class="btn btn-or" onclick="document.getElementById('tab-ozet-${r.id}').scrollIntoView({behavior:'smooth',block:'start'})">📋 Yarış Raporunu Oku</button>`:''}
-          <div style="margin-left:auto;display:flex;gap:8px">
-            <button class="social-btn${liked?' liked':''}" id="race-like-btn-${r.id}" onclick="likeRace('${r.id}',this)" style="font-size:13px">
-              ${liked?'❤️':'🤍'} Beğen (${r.likes||0})
-            </button>
-            <button class="social-btn" onclick="shareRace('${r.id}','${(r.name||'').replace(/'/g,'&#39;')}')" style="font-size:13px">🔗 Paylaş</button>
-          </div>
-        </div>
-      </div>
-    </div>
+  document.getElementById('race-detail-content').innerHTML=window.rdTop(r,liked)+`
     <!-- ── TARTIŞMA MODÜLÜ ── -->
-    <div class="card" style="padding:24px;margin-top:20px">
+    <div class="card rd-sec" id="rd-s-disc">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
         <h2 style="font-size:18px;margin:0">💬 Yarış Tartışmaları</h2>
         <span style="font-size:12px;color:var(--muted)" id="disc-count-${r.id}">Yükleniyor...</span>
@@ -6630,6 +6851,7 @@ window.openRace=id=>{
         <div id="discussions-list-${r.id}" data-active-tag=""><div class="spinner" style="margin:20px auto"></div></div>
       </div>
     </div>
+    </div></div></div>
     <!-- ── YAKLAŞAN YARIŞLAR ── -->
     <div class="sec" style="margin-top:28px">
       <div class="sec-head" style="margin-bottom:14px"><h2 style="font-size:18px;margin:0">🔥 Yaklaşan Yarışlar</h2><button class="btn btn-ghost btn-sm" onclick="nav('races')">Tümünü Gör →</button></div>
@@ -6638,6 +6860,7 @@ window.openRace=id=>{
   nav('race-detail');
   if(typeof routerPush==='function')routerPush('race-detail', r.slug||r.id, r.name+' — RunClubTürkiye', r.location||'', r.imgUrl||'');
   updateSEOMeta(r.name || '', (r.name||'')+' — '+(r.location||r.city||'')+(r.date?', '+((window.fmtTRDate&&window.fmtTRDate(r.date))||r.date):'')+'. Mesafeler, kayıt bilgileri ve yarış detayları RunClub Türkiye yarış takviminde.', 'https://www.runclubturkiye.com/yaris/' + (r.slug||r.id||''));
+  window.RD.paintGoing(r);
   setTimeout(()=>loadDiscussions&&loadDiscussions(r.id),100);
   renderUpcomingRacesRow(r.id);
 };
@@ -9650,6 +9873,23 @@ function renderAdminSection(sec){
         <div class="form-row"><div class="form-grp"><label>Telefon</label><input id="ar-phone"/></div><div class="form-grp"><label>E-posta</label><input id="ar-email"/></div></div>
         <div class="form-row"><div class="form-grp"><label>Web Sitesi</label><input id="ar-web"/></div><div class="form-grp"><label>Google Maps Embed URL</label><input id="ar-map"/></div></div>
         <div class="form-grp"><label>İletişim</label><input id="ar-contact"/></div>
+        <details open class="ar-det" style="margin:6px 0 10px;border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--bg2)">
+          <summary style="cursor:pointer;font-weight:800;font-size:13px">🏁 Koşucu sayfası detayları <span style="font-weight:500;color:var(--muted)">— boş bırakılan alan sayfada "henüz açıklanmadı" olarak görünür</span></summary>
+          <div style="margin-top:12px">
+          <div class="form-row"><div class="form-grp"><label>Yarış türü</label><select id="ar-type"><option value="">Otomatik (isimden)</option><option value="road">Yol Koşusu</option><option value="trail">Trail / Patika</option><option value="ultra">Ultra Trail</option><option value="night">Gece Koşusu</option></select></div><div class="form-grp"><label>Start saati</label><input id="ar-start" placeholder="07:00"/></div></div>
+          <div class="form-row"><div class="form-grp"><label>Mesafeler (kısa)</label><input id="ar-distance" placeholder="42K, 21K, 10K"/></div><div class="form-grp"><label>Kayıt ücreti</label><input id="ar-fee" placeholder="42K ₺800 · 10K ₺400"/></div></div>
+          <div class="form-row"><div class="form-grp"><label>Son kayıt tarihi</label><input id="ar-deadline" type="date"/></div><div class="form-grp"><label>Kayıt durumu</label><select id="ar-regstatus"><option value="">Bilinmiyor</option><option value="open">Açık</option><option value="soon">Yakında açılacak</option><option value="closed">Kapandı</option></select></div></div>
+          <div class="form-grp"><label>Kayıt linki</label><input id="ar-regurl" placeholder="https://... (boşsa web sitesi kullanılır)"/></div>
+          <div class="form-grp"><label>Mesafe detayları <small style="color:var(--muted)">— her satıra bir mesafe: Ad | Tırmanış | Kesme süresi | Start | Ücret</small></label><textarea id="ar-cats" rows="3" placeholder="57K | +2800 m | 14 saat | 25.12 07:00 | ₺2.000&#10;22K | +900 m | 6 saat | 09:00 | ₺1.200"></textarea></div>
+          <div class="form-grp"><label>Yarış programı <small style="color:var(--muted)">— her satır: Tarih | Saat | Etkinlik | Yer</small></label><textarea id="ar-sched" rows="4" placeholder="2026-12-24 | 10:00–20:00 | Kit dağıtımı | Konyaaltı Meydanı&#10;2026-12-25 | 07:00 | 57K start | Konyaaltı"></textarea></div>
+          <div class="form-grp"><label>Zorunlu ekipman <small style="color:var(--muted)">— her satıra bir madde</small></label><textarea id="ar-mgear" rows="3" placeholder="Kafa lambası + yedek pil&#10;Termal battaniye"></textarea></div>
+          <div class="form-grp"><label>Parkur açıklaması</label><textarea id="ar-course" rows="3" placeholder="Zemin, tırmanış, su istasyonları, zorluk..."></textarea></div>
+          <div class="form-grp"><label>Parkur haritası / GPX linki</label><input id="ar-courseurl" placeholder="https://..."/></div>
+          <div class="form-grp"><label>Ulaşım & konaklama</label><textarea id="ar-logi" rows="2" placeholder="Servis, otopark, önerilen konaklama..."></textarea></div>
+          <div class="form-row"><div class="form-grp"><label>Kaynaklar <small style="color:var(--muted)">— her satıra bir link</small></label><textarea id="ar-sources" rows="2"></textarea></div><div class="form-grp"><label>Bilgilerin kontrol tarihi</label><input id="ar-verified" type="date"/></div></div>
+          <p style="font-size:11.5px;color:var(--muted);margin:2px 0 0">Antrenman planı ve ekipman önerisi mesafe, tür ve tarihe göre otomatik oluşur.</p>
+          </div>
+        </details>
         <div style="display:flex;align-items:center;gap:10px;padding:12px 0;margin-top:2px;border-top:1px solid var(--border)">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--text)">
             <input type="checkbox" id="ar-featured" style="width:18px;height:18px;accent-color:#f59e0b;cursor:pointer"/>
@@ -14588,6 +14828,108 @@ body.is-guest div.guest-only{display:flex!important}
   #pg-discussions .disc-stat b{font-size:14px}
 }
 </style>
+<style id="race-v2">
+#pg-race-detail .container{max-width:1180px}
+.rd{--rd-r:16px}
+.rd-hero{position:relative;border-radius:var(--rd-r);overflow:hidden;min-height:260px;aspect-ratio:21/8;background:linear-gradient(135deg,#1a1410,#3a2418)}
+.rd-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rd-hero-ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:28px 32px;background:linear-gradient(180deg,rgba(0,0,0,0) 25%,rgba(0,0,0,.78) 100%);color:#fff}
+.rd-badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.rd-b{font-size:11.5px;font-weight:700;letter-spacing:.3px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);color:#fff}
+.rd-b-cd{background:var(--or)}.rd-b-f{background:#f59e0b;color:#1a1a1a}
+.rd-b-trail,.rd-b-ultra{background:rgba(34,120,60,.85)}.rd-b-night{background:rgba(60,50,140,.85)}
+.rd-title{font-family:var(--font-head);font-size:clamp(24px,3.6vw,40px);line-height:1.1;margin:0 0 8px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.rd-sub{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;opacity:.92}
+.rd-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;margin-top:22px;align-items:start}
+.rd-side{grid-column:2;grid-row:1;position:sticky;top:88px;display:flex;flex-direction:column;gap:14px}
+.rd-main{grid-column:1;grid-row:1;min-width:0}
+.rd-card,.rd-sec{background:var(--card);border:1px solid var(--border);border-radius:var(--rd-r);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.rd-card{padding:18px}
+.rd-cd{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.rd-cd b{font-family:var(--font-head);font-size:40px;line-height:1;color:var(--or)}.rd-cd span{font-size:14px;color:var(--muted);font-weight:600}
+.rd-reg{font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:10px;margin-bottom:12px}
+.rd-reg-ok{background:rgba(16,150,90,.1);color:#0d8a52}.rd-reg-x{background:rgba(220,38,38,.09);color:#c02626}.rd-reg-soon{background:rgba(245,158,11,.12);color:#b26b00}.rd-reg-done{background:var(--bg2);color:var(--muted)}
+.rd-full{display:block;width:100%;text-align:center;margin-bottom:10px;text-decoration:none;box-sizing:border-box}
+.rd-btns{display:flex;gap:8px;margin-top:8px}.rd-btns>*{flex:1}
+.rd-btns .social-btn{justify-content:center;font-size:13px}
+.rd-btn{width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;transition:.15s}
+.rd-btn:hover{border-color:var(--or)}
+#rd-going.on{background:var(--or);border-color:var(--or);color:#fff}
+#rd-going span{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:rgba(0,0,0,.08);font-size:11.5px}
+.rd-calw{position:relative}
+.rd-cal-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;min-width:200px}
+.rd-cal-menu.on{display:block}
+.rd-cal-menu button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;color:var(--text);font-size:13px;font-weight:600;border-radius:8px;cursor:pointer}
+.rd-cal-menu button:hover{background:var(--bg2)}
+.rd-facts{display:flex;flex-direction:column;padding:6px 18px}
+.rd-facts>div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px}
+.rd-facts>div:last-child{border:0}
+.rd-facts span{color:var(--muted);white-space:nowrap}.rd-facts b{text-align:right;font-weight:700}
+.rd-nav{position:sticky;top:72px;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin-bottom:6px;background:var(--bg);scrollbar-width:none}
+.rd-nav::-webkit-scrollbar{display:none}
+.rd-nav a{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px;font-weight:600;text-decoration:none}
+.rd-nav a:hover{border-color:var(--or);color:var(--or)}
+.rd-sec{padding:24px;margin-bottom:16px;scroll-margin-top:130px}
+.rd-sec h2{font-family:var(--font-head);font-size:20px;margin:0 0 16px}
+.rd-h3,.rd-mand h3{font-size:14px;margin:0 0 12px}
+.rd-muted{color:var(--muted);font-size:13.5px}
+.rd-p{font-size:14.5px;line-height:1.75;margin:0 0 14px}
+.rd-about{font-size:15px;line-height:1.8}
+.rd-link{background:none;border:0;padding:0;color:var(--or);font-weight:700;font-size:13px;cursor:pointer;text-decoration:none}
+.rd-dists{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.rd-dist{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--bg2);display:flex;flex-direction:column;gap:10px}
+.rd-dist-n{font-family:var(--font-head);font-size:22px;color:var(--or);line-height:1.1}
+.rd-dist-m{display:grid;gap:6px}.rd-dist-m>div{display:flex;justify-content:space-between;font-size:12.5px}.rd-dist-m span{color:var(--muted)}
+.rd-dist .rd-link{margin-top:auto;text-align:left}
+.rd-day{margin-bottom:16px}.rd-day:last-child{margin:0}
+.rd-day-h{font-weight:800;font-size:14px;margin-bottom:8px}.rd-day-h span{color:var(--muted);font-weight:600;text-transform:capitalize}
+.rd-ev{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0 10px 14px;border-left:3px solid var(--or);font-size:13.5px}
+.rd-ev+.rd-ev{border-top:1px dashed var(--border)}
+.rd-ev-t{font-weight:800;color:var(--or)}
+.rd-map{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/8;background:var(--bg2);margin:4px 0 10px}
+.rd-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.rd-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.rd-chips button{padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-weight:700;font-size:12.5px;cursor:pointer}
+.rd-chips button.on{background:var(--or);border-color:var(--or);color:#fff}
+.rd-plan-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:14.5px}
+.rd-note{font-size:12.5px;background:rgba(245,158,11,.1);color:#9a5d00;border-radius:10px;padding:9px 12px;margin-bottom:12px}
+.rd-tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
+.rd-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:460px}
+.rd-tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:var(--bg2);padding:10px 12px}
+.rd-tbl td{padding:10px 12px;border-top:1px solid var(--border)}
+.rd-ph{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.rd-ph-a{background:rgba(59,130,246,.1);color:#2563eb}.rd-ph-b{background:rgba(16,150,90,.1);color:#0d8a52}.rd-ph-c{background:rgba(232,98,42,.12);color:var(--or)}.rd-ph-d{background:rgba(120,120,120,.12);color:var(--muted)}
+.rd-tip{font-size:13px;margin:12px 0 4px}
+.rd-mand{border:1.5px solid rgba(220,38,38,.25);background:rgba(220,38,38,.04);border-radius:12px;padding:14px 16px;margin-bottom:18px}
+.rd-mand ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.8}
+.rd-gear{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.rd-gear>div{display:flex;gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg2)}
+.rd-gear>div>span{font-size:22px;line-height:1}.rd-gear b{font-size:13.5px}.rd-gear p{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.rd-contact{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.rd-contact a{color:var(--or);font-weight:600;text-decoration:none;word-break:break-all}
+.rd-src{font-size:12px;color:var(--muted);margin:16px 0 0;padding-top:12px;border-top:1px solid var(--border)}
+.rd-src a{color:var(--muted)}
+#rd-s-disc{padding:24px}
+@media(max-width:900px){
+  .rd-grid{grid-template-columns:1fr;gap:14px;margin-top:14px}
+  .rd-side{grid-column:1;grid-row:auto;position:static}
+  .rd-main{grid-column:1;grid-row:auto}
+  .rd-nav{top:56px}
+}
+@media(max-width:600px){
+  #pg-race-detail .container.sec{padding-left:12px;padding-right:12px}
+  .rd-hero{aspect-ratio:auto;min-height:300px;border-radius:14px}
+  .rd-hero-ov{padding:18px}
+  .rd-sub{flex-direction:column;gap:2px;font-size:13px}
+  .rd-sec,#rd-s-disc{padding:18px 16px}
+  .rd-sec h2{font-size:18px}
+  .rd-ev{grid-template-columns:84px 1fr}
+  .rd-dists{grid-template-columns:1fr 1fr}
+  .rd-dist{padding:12px}.rd-dist-n{font-size:19px}
+  .rd-map{aspect-ratio:4/3}
+}
+</style>
+
 
 <style id="admin-blog-v2">
 .abl-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}

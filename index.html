@@ -3981,6 +3981,99 @@ window.openRaceForm=function(editData){
 const CF_WORKER_URL = 'https://otoskor-proxy.sedomem.workers.dev';
 
 // ── AI YARIŞ ASSİSTANI ──
+
+// Form doldurma (AI yanıtı → admin formu) — metin ve isimden arama modları ortak kullanır
+window._aiRaceFill=function(parsed,raceUrl){
+  // Form alanlarını doldur
+    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.value=Array.isArray(val)?val.join('\n'):val;};
+    set('ar-name', parsed.yaris_adi);
+    set('ar-date', parsed.tarih);
+    set('ar-loc',  parsed.konum);
+    set('ar-web',  parsed.web_sitesi);
+    set('ar-phone',parsed.telefon);
+    set('ar-email',parsed.email);
+    set('ar-contact',parsed.iletisim);
+    if(/^(road|trail|ultra|night)$/.test(parsed.tur||''))set('ar-type',parsed.tur);
+    set('ar-start',parsed.baslangic_saati);set('ar-distance',parsed.mesafe);set('ar-fee',parsed.ucret);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(parsed.son_kayit||''))set('ar-deadline',parsed.son_kayit);
+    set('ar-regurl',parsed.kayit_linki);set('ar-cats',parsed.mesafe_detaylari);set('ar-sched',parsed.program);
+    set('ar-mgear',parsed.zorunlu_ekipman);set('ar-course',parsed.parkur);set('ar-logi',parsed.ulasim);
+    if(raceUrl)set('ar-sources',raceUrl);
+
+    // Mesafe ve hakkında — ar-contact alanı
+    if(parsed.mesafe&&document.getElementById('ar-loc')){
+      // Konuma mesafe ekle
+      const locEl=document.getElementById('ar-loc');
+      if(locEl&&parsed.mesafe&&!locEl.value.includes(parsed.mesafe)){
+        // Mesafe için ayrı alan yok, contact'a ekle
+      }
+    }
+
+    // Hakkında — Quill editor veya textarea
+    if(parsed.hakkinda){
+      if(window._quillRaceEditor){
+        window._quillRaceEditor.root.innerHTML='<p>'+parsed.hakkinda+'</p>';
+      } else {
+        const el=document.getElementById('ar-about');
+        if(el)el.value=parsed.hakkinda;
+      }
+    }
+
+    // Görsel URL'si varsa — önizle
+    if(parsed.gorsel_url){
+      const urlEl=document.getElementById('ar-img-url');
+      if(urlEl){
+        urlEl.value=parsed.gorsel_url;
+        // Önizleme
+        const prev=document.getElementById('ar-img-input-preview');
+        if(prev){prev.src=parsed.gorsel_url;prev.style.display='block';}
+      }
+    }
+
+  if(Array.isArray(parsed.kaynaklar)&&parsed.kaynaklar.length){const el=document.getElementById('ar-sources');if(el)el.value=parsed.kaynaklar.join('\n');}
+  const vEl=document.getElementById('ar-verified');if(vEl&&(parsed.kaynaklar||[]).length)vEl.value=new Date().toISOString().slice(0,10);
+};
+
+// ── AI: YARIŞ ADINDAN WEB'DE ARA VE DOLDUR ──
+window.aiRaceByName=async()=>{
+  const name=(document.getElementById('ar-ai-name')?.value||'').trim();
+  if(name.length<4){toast('Yarış adını yaz (ör. Antalya Ultra Maratonu 2026)','err');return;}
+  const btn=document.getElementById('ai-race-name-btn'),st=document.getElementById('ai-race-name-status'),note=document.getElementById('ai-race-name-note');
+  if(btn){btn.disabled=true;btn.textContent='⏳ Aranıyor... (30-60 sn)';}if(st)st.style.display='flex';if(note)note.innerHTML='';
+  const prompt=`Türkiye'deki koşu yarışı için bilgi topla: "${name}". Bugün: ${new Date().toISOString().slice(0,10)}.
+1) Önce yarışın RESMİ web sitesini ve resmi kayıt sayfasını bul (organizatör sitesi, kosu.taf.org.tr, apphurra.com, hermesentry.com, gotix, runawayzone vb.).
+2) Resmi kaynakta olmayan bilgi için yarışın adıyla yayınlanmış diğer güvenilir kaynaklara bak (ITRA, haber siteleri, belediye duyuruları).
+3) Kaynakları karşılaştır. Çelişki varsa resmi kaynağı esas al ve çelişkiyi "uyarilar" alanına yaz. En güncel (gelecek) edisyonun bilgisini ver, eski yılın bilgisini kullanma.
+Bilgiyi UYDURMA; bulamadığın alanı boş bırak. Ücretleri ₺ ile, saatleri 24 saat formatında yaz. "hakkinda" 3-5 cümle, kendi cümlelerinle Türkçe olsun.
+En sonda SADECE şu JSON'u ver (öncesinde/sonrasında açıklama yazma):
+`+JSON.stringify(Object.assign({   "yaris_adi": "Yarışın tam adı",   "tarih": "YYYY-MM-DD",   "konum": "Şehir / Mekan",   "mesafe": "42 km",   "hakkinda": "Yarış hakkında 3-5 cümle açıklama. Türkçe olsun.",   "web_sitesi": "https://...",   "telefon": "",   "email": "",   "iletisim": "Kayıt ve bilgi için iletişim bilgisi",   "gorsel_url": "",   "tur": "road | trail | ultra | night (yol, patika, ultra trail, gece koşusu)",   "baslangic_saati": "07:00",   "ucret": "Mesafe bazında kayıt ücretleri, örn: 42K ₺800 · 10K ₺400",   "son_kayit": "YYYY-MM-DD",   "kayit_linki": "https://...",   "mesafe_detaylari": "Her satır: Ad | Tırmanış | Kesme süresi | Start | Ücret",   "program": "Her satır: YYYY-MM-DD | Saat | Etkinlik | Yer (kit dağıtımı, startlar, ödül töreni)",   "zorunlu_ekipman": "Her satıra bir madde",   "parkur": "Parkur zemini, tırmanış, su istasyonları",   "ulasim": "Ulaşım, servis, konaklama bilgisi" },{kaynaklar:['kullandığın kaynak URL\'leri'],uyarilar:'kaynaklar arası çelişkiler / teyit edilemeyenler'}),null,1);
+  try{
+    const resp=await fetch(CF_WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:4000,tools:[{type:'web_search_20250305',name:'web_search',max_uses:6}],messages:[{role:'user',content:prompt}]})});
+    if(!resp.ok)throw new Error('Sunucu HTTP '+resp.status);
+    const data=await resp.json();
+    if(data.error)throw new Error(data.error.message||'AI hatası');
+    const blocks=data.content||[];
+    const texts=blocks.filter(b=>b.type==='text').map(b=>b.text);
+    const raw=texts.join('\n');const m=raw.match(/\{[\s\S]*\}/);
+    if(!m)throw new Error('AI yanıtında JSON bulunamadı');
+    const parsed=JSON.parse(m[0]);
+    // Arama sonuçlarından gelen kaynakları da ekle
+    const found=[];blocks.forEach(b=>{if(b.type==='web_search_tool_result'&&Array.isArray(b.content))b.content.forEach(x=>x.url&&found.push(x.url));});
+    parsed.kaynaklar=[...new Set((parsed.kaynaklar||[]).filter(u=>/^https?:\/\//.test(u)))];if(!parsed.kaynaklar.length)parsed.kaynaklar=[...new Set(found)].slice(0,5);
+    if(!parsed.yaris_adi)parsed.yaris_adi=name;
+    window._aiRaceFill(parsed,'');
+    if(note){
+      const e=window.RD.esc;
+      note.innerHTML=(parsed.uyarilar?'<div style="background:rgba(245,158,11,.12);color:#9a5d00;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12px">⚠ '+e(parsed.uyarilar)+'</div>':'')
+        +'<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Kaynaklar: '+(parsed.kaynaklar.length?parsed.kaynaklar.map(u=>'<a href="'+e(u)+'" target="_blank" rel="noopener">'+e(u.replace(/^https?:\/\/(www\.)?/,'').slice(0,48))+'</a>').join(' · '):'—')+'</div>'
+        +'<div style="font-size:11.5px;color:var(--muted);margin-top:4px">Kaydetmeden önce alanları kontrol et; AI hata yapabilir.</div>';
+    }
+    toast('✅ Bilgiler bulundu ve forma yazıldı — kontrol edip kaydet','ok');
+    document.getElementById('ar-name')?.scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){console.error('AI isimden arama:',e);toast('AI arama hatası: '+e.message,'err');}
+  finally{if(btn){btn.disabled=false;btn.textContent='🔎 İsimden bul ve doldur';}if(st)st.style.display='none';}
+};
+
 window.aiRaceAssist=async()=>{
   const raceUrl=(document.getElementById('ar-race-url')?.value||'').trim();
   const raceText=(document.getElementById('ar-race-text')?.value||'').trim();
@@ -4044,7 +4137,7 @@ Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
       const resp=await fetch(workerUrl,{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt,model:'claude-haiku-4-5-20251001',max_tokens:2000})
+        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2000,messages:[{role:'user',content:prompt}]})
       });
       if(!resp.ok)throw new Error(`Worker HTTP ${resp.status}`);
       const data=await resp.json();
@@ -4085,51 +4178,7 @@ Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
       else throw new Error('AI yanıtı JSON formatında değil: '+raw.substring(0,100));
     }
 
-    // Form alanlarını doldur
-    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.value=val;};
-    set('ar-name', parsed.yaris_adi);
-    set('ar-date', parsed.tarih);
-    set('ar-loc',  parsed.konum);
-    set('ar-web',  parsed.web_sitesi);
-    set('ar-phone',parsed.telefon);
-    set('ar-email',parsed.email);
-    set('ar-contact',parsed.iletisim);
-    if(/^(road|trail|ultra|night)$/.test(parsed.tur||''))set('ar-type',parsed.tur);
-    set('ar-start',parsed.baslangic_saati);set('ar-distance',parsed.mesafe);set('ar-fee',parsed.ucret);
-    if(/^\d{4}-\d{2}-\d{2}$/.test(parsed.son_kayit||''))set('ar-deadline',parsed.son_kayit);
-    set('ar-regurl',parsed.kayit_linki);set('ar-cats',parsed.mesafe_detaylari);set('ar-sched',parsed.program);
-    set('ar-mgear',parsed.zorunlu_ekipman);set('ar-course',parsed.parkur);set('ar-logi',parsed.ulasim);
-    if(raceUrl)set('ar-sources',raceUrl);
-
-    // Mesafe ve hakkında — ar-contact alanı
-    if(parsed.mesafe&&document.getElementById('ar-loc')){
-      // Konuma mesafe ekle
-      const locEl=document.getElementById('ar-loc');
-      if(locEl&&parsed.mesafe&&!locEl.value.includes(parsed.mesafe)){
-        // Mesafe için ayrı alan yok, contact'a ekle
-      }
-    }
-
-    // Hakkında — Quill editor veya textarea
-    if(parsed.hakkinda){
-      if(window._quillRaceEditor){
-        window._quillRaceEditor.root.innerHTML='<p>'+parsed.hakkinda+'</p>';
-      } else {
-        const el=document.getElementById('ar-about');
-        if(el)el.value=parsed.hakkinda;
-      }
-    }
-
-    // Görsel URL'si varsa — önizle
-    if(parsed.gorsel_url){
-      const urlEl=document.getElementById('ar-img-url');
-      if(urlEl){
-        urlEl.value=parsed.gorsel_url;
-        // Önizleme
-        const prev=document.getElementById('ar-img-input-preview');
-        if(prev){prev.src=parsed.gorsel_url;prev.style.display='block';}
-      }
-    }
+    window._aiRaceFill(parsed,raceUrl);
 
     // Temizle
     document.getElementById('ar-race-url').value='';
@@ -9845,7 +9894,14 @@ function renderAdminSection(sec){
         <!-- ✅ AI YARIŞ ASSİSTANI -->
         <div class="ai-assistant-box" style="margin-bottom:18px">
           <h3>🤖 AI Yarış Asistanı</h3>
-          <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Yarış linkini <b>ve/veya</b> yarış sayfasının metnini yapıştır → AI formu otomatik doldursun.</p>
+          <div style="background:var(--card);border:1.5px solid var(--or);border-radius:10px;padding:12px;margin-bottom:14px">
+            <div style="font-weight:800;font-size:13px;margin-bottom:6px">🔎 Yarış adından otomatik doldur</div>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 8px">Sadece yarışın adını yaz; AI resmi siteyi ve diğer kaynakları web'de arar, karşılaştırır ve formu doldurur (tarih, mesafeler, program, ücret, kayıt linki, zorunlu ekipman...).</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="ar-ai-name" placeholder="ör. St Paul Ultra Trail 2027" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')aiRaceByName()"/><button class="btn btn-or" id="ai-race-name-btn" onclick="aiRaceByName()">🔎 İsimden bul ve doldur</button></div>
+            <div class="ai-loading" id="ai-race-name-status" style="display:none"><div class="spinner"></div><span>Web'de aranıyor, kaynaklar karşılaştırılıyor...</span></div>
+            <div id="ai-race-name-note"></div>
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Ya da yarış linkini <b>ve/veya</b> yarış sayfasının metnini yapıştır → AI formu otomatik doldursun.</p>
           <div style="background:rgba(232,98,42,.08);border:1px solid rgba(232,98,42,.2);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
             <span style="font-size:13px;color:var(--muted);white-space:nowrap">🔑 API Key:</span>
             <input type="password" id="ai-api-key" placeholder="sk-ant-..." style="flex:1;font-size:12px;font-family:monospace" oninput="sessionStorage.setItem('rct_api_key',this.value)"/>

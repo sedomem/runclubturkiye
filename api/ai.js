@@ -74,14 +74,13 @@ async function requireAdmin(req) {
   if (authCache.size > 200) authCache.clear();
 }
 
-// ── Web araması (ücretsiz): Gemini'nin Google Search aracı ücretsiz kotada kapalı → sonuç sayfaları burada bulunur, Gemini yalnızca okur ──
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-const SKIP_HOST = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|twitter\.com|x\.com|pinterest\.[a-z.]+|tiktok\.com|linkedin\.com|reddit\.com|duckduckgo\.com|bing\.com|microsoft\.com|mojeek\.com|brave\.com|startpage\.com|google\.[a-z.]+|gstatic\.com|w3\.org|schema\.org)$/i;
-const decodeEnt = (u) => u.replace(/&amp;/g, '&');
+// ── Web araması (ücretsiz): Gemini'nin Google Search aracı ücretsiz kotada kapalı, sunucu IP'si arama motorlarında engelli.
+// Çözüm: arama sonuç sayfasını Gemini'nin kendi sayfa okuyucusu (ücretsiz url_context) okur, sonuç URL'lerini çıkarır. ──
+const SKIP_HOST = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|twitter\.com|x\.com|pinterest\.[a-z.]+|tiktok\.com|linkedin\.com|reddit\.com|duckduckgo\.com|bing\.com|google\.[a-z.]+|gstatic\.com|w3\.org|schema\.org)$/i;
 function cleanUrls(list, max) {
   const seen = new Set(), out = [];
   for (const raw of list) {
-    let u; try { u = new URL(decodeEnt(raw)); } catch (_) { continue; }
+    let u; try { u = new URL(String(raw).replace(/&amp;/g, '&')); } catch (_) { continue; }
     if (!/^https?:$/.test(u.protocol) || SKIP_HOST.test(u.hostname)) continue;
     const k = u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '');
     if (seen.has(k)) continue;
@@ -90,50 +89,18 @@ function cleanUrls(list, max) {
   }
   return out;
 }
-const HDR = { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.5', Accept: 'text/html,application/xhtml+xml' };
-const hrefs = (h) => [...h.matchAll(/<a[^>]+href="(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
-const head = (h) => (/<title>([^<]*)/i.exec(h) || [, ''])[1].slice(0, 80) + ' | ' + h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
-async function page(url, opt) {
-  const r = await fetch(url, opt);
-  return { status: r.status, h: await r.text() };
-}
-// Arama motorları: biri sunucu IP'sini engellerse sıradaki denenir. Her biri { status, urls, head } döner.
-const ENGINES = {
-  async bing(q) {
-    const { status, h } = await page('https://www.bing.com/search?setlang=tr&cc=TR&q=' + encodeURIComponent(q), { headers: HDR });
-    const urls = [];
-    for (const blk of h.split('class="b_algo"').slice(1)) {
-      const m = /<a[^>]+href="([^"]+)"/.exec(blk); if (!m) continue;
-      let href = decodeEnt(m[1]);
-      try { // Bing izleme bağlantısı: ...&u=a1<base64url(hedef)>
-        const u = new URL(href), t = u.searchParams.get('u');
-        if (/bing\.com$/i.test(u.hostname) && t && /^a1/.test(t)) href = Buffer.from(t.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
-      } catch (_) {}
-      urls.push(href);
-    }
-    return { status, urls: urls.length ? urls : hrefs(h), head: head(h) };
-  },
-  async mojeek(q) {
-    const { status, h } = await page('https://www.mojeek.com/search?q=' + encodeURIComponent(q), { headers: HDR });
-    return { status, urls: hrefs(h), head: head(h) };
-  },
-  async brave(q) {
-    const { status, h } = await page('https://search.brave.com/search?source=web&q=' + encodeURIComponent(q), { headers: HDR });
-    return { status, urls: hrefs(h), head: head(h) };
-  },
-  async startpage(q) {
-    const { status, h } = await page('https://www.startpage.com/do/dsearch?query=' + encodeURIComponent(q), { headers: HDR });
-    return { status, urls: hrefs(h), head: head(h) };
-  },
-  async ddg(q) {
-    const { status, h } = await page('https://lite.duckduckgo.com/lite/', { method: 'POST', headers: { ...HDR, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ q, kl: 'tr-tr' }).toString() });
-    return { status, urls: hrefs(h), head: head(h) };
-  },
-};
-const SEARCH_ORDER = ['bing', 'mojeek', 'brave', 'startpage', 'ddg'];
-async function searchWeb(q, max = 6) {
-  for (const n of SEARCH_ORDER) {
-    try { const { urls } = await ENGINES[n](q); const c = cleanUrls(urls, max); if (c.length) return c; } catch (_) {}
+const SEARCH_PAGES = (q) => ['https://html.duckduckgo.com/html/?q=' + q, 'https://lite.duckduckgo.com/lite/?q=' + q];
+async function searchWeb(key, query, max = 6) {
+  const q = encodeURIComponent(query);
+  for (const page of SEARCH_PAGES(q)) {
+    try {
+      const r = await generate(key, {
+        prompt: 'Şu arama sonucu sayfasını oku: ' + page + '\nİlk 8 organik sonucun GERÇEK hedef URL\'lerini (arama motorunun yönlendirme bağlantısı değil) her satıra bir tane yaz; başka hiçbir şey yazma. Sayfayı okuyamazsan hiçbir şey yazma, URL uydurma.',
+        urlCtx: true, maxTokens: 1500,
+      });
+      const urls = cleanUrls(r.text.match(/https?:\/\/[^\s)>\]"'`*]+/g) || [], max);
+      if (urls.length) return urls;
+    } catch (e) { if (e.code === 'BAD_KEY' || e.code === 'QUOTA') throw e; }
   }
   return [];
 }
@@ -218,20 +185,6 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   const key = process.env.GEMINI_API_KEY;
   if (req.method === 'GET') {
-    if (req.query && req.query.diagai && key) { // GEÇİCİ-TANI: arama sayfasını Gemini'nin okuyucusu okuyabiliyor mu?
-      const q = encodeURIComponent(String(req.query.diagai).slice(0, 120)), o = {};
-      const urls = { google: 'https://www.google.com/search?hl=tr&q=' + q, ddg: 'https://html.duckduckgo.com/html/?q=' + q, bing: 'https://www.bing.com/search?setlang=tr&q=' + q, brave: 'https://search.brave.com/search?q=' + q };
-      await Promise.all(Object.keys(urls).map(async (n) => {
-        try { const r = await generate(key, { prompt: 'Şu arama sonucu sayfasını oku ve ilk 5 sonucun başlığını ve URL\'sini listele. Sayfayı okuyamazsan "OKUNAMADI" yaz, uydurma: ' + urls[n], urlCtx: true, maxTokens: 1500 }); o[n] = { model: r.model, text: r.text.slice(0, 600) }; }
-        catch (e) { o[n] = { error: String(e.message).slice(0, 200) }; }
-      }));
-      return res.status(200).json(o);
-    }
-    if (req.query && req.query.diag) { // GEÇİCİ-TANI
-      const q = String(req.query.diag).slice(0, 120), o = {};
-      await Promise.all(Object.keys(ENGINES).map(async (n) => { try { const r = await ENGINES[n](q); o[n] = { status: r.status, raw: r.urls.length, urls: cleanUrls(r.urls, 5), head: r.urls.length ? undefined : r.head }; } catch (e) { o[n] = { error: e.message }; } }));
-      return res.status(200).json(o);
-    }
     return res.status(200).json({ ok: true, keyConfigured: !!key }); // durum kontrolü: key'in kendisi asla dönmez
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST gerekli' });
@@ -244,7 +197,7 @@ module.exports = async (req, res) => {
     if (b.search) { // arama sunucuda yapılır, bulunan sayfalar Gemini'ye okutulur
       const q = String(b.query || '').trim().slice(0, 200);
       if (q.length < 3) return res.status(400).json({ error: 'arama sorgusu gerekli' });
-      sources = await searchWeb(q);
+      sources = await searchWeb(key, q);
       if (!sources.length) throw err('Web araması sonuç vermedi — linki yapıştırıp tekrar dene', 502, 'NO_SEARCH');
       prompt += '\n\nİNCELENECEK KAYNAK SAYFALAR (bu sayfaları oku, bilgiyi buradan al; okuyamadığını kullanma):\n' + sources.join('\n');
       urlCtx = true;

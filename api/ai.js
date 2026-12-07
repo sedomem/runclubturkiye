@@ -4,7 +4,6 @@
 // Model adı sabit değil: Google modelleri sık kapattığı için anahtarın erişebildiği güncel Flash modeli keşfedilir.
 const ORIGINS = ['https://www.runclubturkiye.com', 'https://runclubturkiye.com'];
 const PROJECT = 'runclubturkiye';
-const SUPER_EMAIL = 'sedomem@gmail.com';
 const ADMIN_ROLES = ['superadmin', 'groupadmin'];
 const G = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -54,7 +53,7 @@ async function verifyIdToken(idToken) {
   if (!sigOk || p.iss !== 'https://securetoken.google.com/' + PROJECT || p.aud !== PROJECT || !p.sub || p.exp < now) {
     throw err('Oturum süresi dolmuş veya geçersiz, sayfayı yenileyip tekrar giriş yap', 401, 'NO_AUTH');
   }
-  return { uid: p.sub, email: (p.email || '').toLowerCase() };
+  return { uid: p.sub };
 }
 
 const authCache = new Map(); // jeton → bitiş zamanı (sıcak örnekte tekrar sorguyu önler)
@@ -64,18 +63,67 @@ async function requireAdmin(req) {
   const idToken = m[1];
   if ((authCache.get(idToken) || 0) > Date.now()) return;
   const u = await verifyIdToken(idToken);
-  let ok = u.email === SUPER_EMAIL;
-  if (!ok) { // rol, kullanıcının kendi profilinden okunur (Firestore kuralları kendi belgesine izin verir)
-    const d = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${u.uid}`, {
-      headers: { Authorization: 'Bearer ' + idToken },
-    });
-    const dj = await d.json().catch(() => ({}));
-    ok = d.ok && ADMIN_ROLES.includes(dj.fields && dj.fields.role && dj.fields.role.stringValue);
-    if (!ok && !d.ok) throw err('Yetki okunamadı (' + String((dj.error && dj.error.message) || d.status).slice(0, 120) + ')', 403, 'FORBIDDEN');
-  }
+  // Yetki kaynağı Firestore güvenlik kurallarıdır: kullanıcının KENDİ jetonuyla okuma denenir (sunucuda e-posta/rol sabiti yok)
+  const fsGet = (path) => fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer ' + idToken } });
+  const own = await fsGet('users/' + u.uid);
+  const dj = await own.json().catch(() => ({}));
+  let ok = own.ok && ADMIN_ROLES.includes(dj.fields && dj.fields.role && dj.fields.role.stringValue);
+  if (!ok) ok = (await fsGet('users?pageSize=1')).ok; // süper admin: kurallar yalnızca ona tüm kullanıcı listesini okutur
   if (!ok) throw err('Bu işlem için admin yetkisi gerekli', 403, 'FORBIDDEN');
   authCache.set(idToken, Date.now() + 5 * 60 * 1000);
   if (authCache.size > 200) authCache.clear();
+}
+
+// ── Web araması (ücretsiz): Gemini'nin Google Search aracı ücretsiz kotada kapalı → sonuç sayfaları burada bulunur, Gemini yalnızca okur ──
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const SKIP_HOST = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|twitter\.com|x\.com|pinterest\.[a-z.]+|tiktok\.com|linkedin\.com|reddit\.com|duckduckgo\.com|bing\.com|google\.[a-z.]+)$/i;
+const decodeEnt = (u) => u.replace(/&amp;/g, '&');
+function cleanUrls(list, max) {
+  const seen = new Set(), out = [];
+  for (const raw of list) {
+    let u; try { u = new URL(decodeEnt(raw)); } catch (_) { continue; }
+    if (!/^https?:$/.test(u.protocol) || SKIP_HOST.test(u.hostname)) continue;
+    const k = u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '');
+    if (seen.has(k)) continue;
+    seen.add(k); out.push(u.href);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+async function ddgSearch(q) {
+  const r = await fetch('https://html.duckduckgo.com/html/', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' },
+    body: new URLSearchParams({ q, kl: 'tr-tr' }).toString(),
+  });
+  const h = await r.text();
+  const urls = [];
+  for (const m of h.matchAll(/class="result__a"[^>]*href="([^"]+)"/g)) {
+    let href = decodeEnt(m[1]); if (href.startsWith('//')) href = 'https:' + href;
+    try { const u = new URL(href); urls.push(u.searchParams.get('uddg') || href); } catch (_) {}
+  }
+  return { status: r.status, urls };
+}
+async function bingSearch(q) {
+  const r = await fetch('https://www.bing.com/search?setlang=tr&cc=TR&q=' + encodeURIComponent(q), { headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' } });
+  const h = await r.text();
+  const urls = [];
+  for (const blk of h.split('class="b_algo"').slice(1)) {
+    const m = /<a[^>]+href="([^"]+)"/.exec(blk); if (!m) continue;
+    let href = decodeEnt(m[1]);
+    try { // Bing izleme bağlantısı: ...&u=a1<base64url(hedef)>
+      const u = new URL(href);
+      const t = u.searchParams.get('u');
+      if (/bing\.com$/i.test(u.hostname) && t && /^a1/.test(t)) href = Buffer.from(t.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
+    } catch (_) {}
+    urls.push(href);
+  }
+  return { status: r.status, urls };
+}
+async function searchWeb(q, max = 6) {
+  for (const fn of [ddgSearch, bingSearch]) {
+    try { const { urls } = await fn(q); const c = cleanUrls(urls, max); if (c.length) return c; } catch (_) {}
+  }
+  return [];
 }
 
 // ── Gemini: model keşfi + çağrı ──
@@ -99,14 +147,11 @@ async function listModels(key) {
   return listCache.names;
 }
 
-// Tek model: araç kombinasyonu 400 verirse tek araca düşer
-async function runModel(key, model, { prompt, search, urlCtx, maxTokens }) {
-  const tools = [];
-  if (search) tools.push({ google_search: {} });
-  if (urlCtx) tools.push({ url_context: {} });
-  const variants = tools.length > 1 ? [tools, tools.slice(0, 1)] : [tools];
+// Tek model çağrısı (yalnızca ücretsiz url_context aracı)
+async function runModel(key, model, { prompt, urlCtx, maxTokens }) {
+  const t = urlCtx ? [{ url_context: {} }] : [];
   let last;
-  for (const t of variants) {
+  {
     const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens } };
     if (t.length) body.tools = t;
     const r = await fetch(`${G}/models/${model}:generateContent`, {
@@ -125,7 +170,6 @@ async function runModel(key, model, { prompt, search, urlCtx, maxTokens }) {
       throw err('Sunucudaki GEMINI_API_KEY geçersiz veya yetkisiz — Vercel\'de güncelle', 502, 'BAD_KEY');
     }
     last = err(msg, r.status, r.status === 429 ? 'QUOTA' : '');
-    if (r.status !== 400) break; // 404/429/5xx: araç değiştirmek çözmez, sonraki modele geç
   }
   throw last;
 }
@@ -161,18 +205,31 @@ module.exports = async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   const key = process.env.GEMINI_API_KEY;
-  if (req.method === 'GET') return res.status(200).json({ ok: true, keyConfigured: !!key }); // durum kontrolü: key'in kendisi asla dönmez
+  if (req.method === 'GET') {
+    if (req.query && req.query.diag) { // GEÇİCİ-TANI
+      const q = String(req.query.diag).slice(0, 120), o = {};
+      for (const [n, fn] of [['ddg', ddgSearch], ['bing', bingSearch]]) { try { const r = await fn(q); o[n] = { status: r.status, raw: r.urls.length, urls: cleanUrls(r.urls, 6) }; } catch (e) { o[n] = { error: e.message }; } }
+      return res.status(200).json(o);
+    }
+    return res.status(200).json({ ok: true, keyConfigured: !!key }); // durum kontrolü: key'in kendisi asla dönmez
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST gerekli' });
   if (!key) return res.status(501).json({ error: 'Sunucuda GEMINI_API_KEY tanımlı değil (Vercel → Settings → Environment Variables)', code: 'NO_SERVER_KEY' });
   try {
     await requireAdmin(req);
     const b = await readBody(req);
     if (typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > 60000) return res.status(400).json({ error: 'prompt geçersiz' });
-    const out = await generate(key, {
-      prompt: b.prompt, search: !!b.search, urlCtx: !!b.urlCtx,
-      maxTokens: Math.min(Math.max(parseInt(b.maxTokens, 10) || 8192, 256), 16384),
-    });
-    return res.status(200).json({ text: out.text, links: out.links, model: out.model });
+    let prompt = b.prompt, urlCtx = !!b.urlCtx, sources = [];
+    if (b.search) { // arama sunucuda yapılır, bulunan sayfalar Gemini'ye okutulur
+      const q = String(b.query || '').trim().slice(0, 200);
+      if (q.length < 3) return res.status(400).json({ error: 'arama sorgusu gerekli' });
+      sources = await searchWeb(q);
+      if (!sources.length) throw err('Web araması sonuç vermedi — linki yapıştırıp tekrar dene', 502, 'NO_SEARCH');
+      prompt += '\n\nİNCELENECEK KAYNAK SAYFALAR (bu sayfaları oku, bilgiyi buradan al; okuyamadığını kullanma):\n' + sources.join('\n');
+      urlCtx = true;
+    }
+    const out = await generate(key, { prompt, urlCtx, maxTokens: Math.min(Math.max(parseInt(b.maxTokens, 10) || 8192, 256), 16384) });
+    return res.status(200).json({ text: out.text, links: sources.length ? sources : out.links, model: out.model });
   } catch (e) {
     return res.status(e.status && e.status < 600 ? e.status : 502).json({ error: e.message, code: e.code || '' });
   }

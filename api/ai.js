@@ -76,7 +76,7 @@ async function requireAdmin(req) {
 
 // ── Web araması (ücretsiz): Gemini'nin Google Search aracı ücretsiz kotada kapalı → sonuç sayfaları burada bulunur, Gemini yalnızca okur ──
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-const SKIP_HOST = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|twitter\.com|x\.com|pinterest\.[a-z.]+|tiktok\.com|linkedin\.com|reddit\.com|duckduckgo\.com|bing\.com|google\.[a-z.]+)$/i;
+const SKIP_HOST = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|twitter\.com|x\.com|pinterest\.[a-z.]+|tiktok\.com|linkedin\.com|reddit\.com|duckduckgo\.com|bing\.com|microsoft\.com|mojeek\.com|brave\.com|startpage\.com|google\.[a-z.]+|gstatic\.com|w3\.org|schema\.org)$/i;
 const decodeEnt = (u) => u.replace(/&amp;/g, '&');
 function cleanUrls(list, max) {
   const seen = new Set(), out = [];
@@ -90,38 +90,50 @@ function cleanUrls(list, max) {
   }
   return out;
 }
-async function ddgSearch(q) {
-  const r = await fetch('https://html.duckduckgo.com/html/', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' },
-    body: new URLSearchParams({ q, kl: 'tr-tr' }).toString(),
-  });
-  const h = await r.text();
-  const urls = [];
-  for (const m of h.matchAll(/class="result__a"[^>]*href="([^"]+)"/g)) {
-    let href = decodeEnt(m[1]); if (href.startsWith('//')) href = 'https:' + href;
-    try { const u = new URL(href); urls.push(u.searchParams.get('uddg') || href); } catch (_) {}
-  }
-  return { status: r.status, urls };
+const HDR = { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.5', Accept: 'text/html,application/xhtml+xml' };
+const hrefs = (h) => [...h.matchAll(/<a[^>]+href="(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
+const head = (h) => (/<title>([^<]*)/i.exec(h) || [, ''])[1].slice(0, 80) + ' | ' + h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+async function page(url, opt) {
+  const r = await fetch(url, opt);
+  return { status: r.status, h: await r.text() };
 }
-async function bingSearch(q) {
-  const r = await fetch('https://www.bing.com/search?setlang=tr&cc=TR&q=' + encodeURIComponent(q), { headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' } });
-  const h = await r.text();
-  const urls = [];
-  for (const blk of h.split('class="b_algo"').slice(1)) {
-    const m = /<a[^>]+href="([^"]+)"/.exec(blk); if (!m) continue;
-    let href = decodeEnt(m[1]);
-    try { // Bing izleme bağlantısı: ...&u=a1<base64url(hedef)>
-      const u = new URL(href);
-      const t = u.searchParams.get('u');
-      if (/bing\.com$/i.test(u.hostname) && t && /^a1/.test(t)) href = Buffer.from(t.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
-    } catch (_) {}
-    urls.push(href);
-  }
-  return { status: r.status, urls };
-}
+// Arama motorları: biri sunucu IP'sini engellerse sıradaki denenir. Her biri { status, urls, head } döner.
+const ENGINES = {
+  async bing(q) {
+    const { status, h } = await page('https://www.bing.com/search?setlang=tr&cc=TR&q=' + encodeURIComponent(q), { headers: HDR });
+    const urls = [];
+    for (const blk of h.split('class="b_algo"').slice(1)) {
+      const m = /<a[^>]+href="([^"]+)"/.exec(blk); if (!m) continue;
+      let href = decodeEnt(m[1]);
+      try { // Bing izleme bağlantısı: ...&u=a1<base64url(hedef)>
+        const u = new URL(href), t = u.searchParams.get('u');
+        if (/bing\.com$/i.test(u.hostname) && t && /^a1/.test(t)) href = Buffer.from(t.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
+      } catch (_) {}
+      urls.push(href);
+    }
+    return { status, urls: urls.length ? urls : hrefs(h), head: head(h) };
+  },
+  async mojeek(q) {
+    const { status, h } = await page('https://www.mojeek.com/search?q=' + encodeURIComponent(q), { headers: HDR });
+    return { status, urls: hrefs(h), head: head(h) };
+  },
+  async brave(q) {
+    const { status, h } = await page('https://search.brave.com/search?source=web&q=' + encodeURIComponent(q), { headers: HDR });
+    return { status, urls: hrefs(h), head: head(h) };
+  },
+  async startpage(q) {
+    const { status, h } = await page('https://www.startpage.com/do/dsearch?query=' + encodeURIComponent(q), { headers: HDR });
+    return { status, urls: hrefs(h), head: head(h) };
+  },
+  async ddg(q) {
+    const { status, h } = await page('https://lite.duckduckgo.com/lite/', { method: 'POST', headers: { ...HDR, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ q, kl: 'tr-tr' }).toString() });
+    return { status, urls: hrefs(h), head: head(h) };
+  },
+};
+const SEARCH_ORDER = ['bing', 'mojeek', 'brave', 'startpage', 'ddg'];
 async function searchWeb(q, max = 6) {
-  for (const fn of [ddgSearch, bingSearch]) {
-    try { const { urls } = await fn(q); const c = cleanUrls(urls, max); if (c.length) return c; } catch (_) {}
+  for (const n of SEARCH_ORDER) {
+    try { const { urls } = await ENGINES[n](q); const c = cleanUrls(urls, max); if (c.length) return c; } catch (_) {}
   }
   return [];
 }
@@ -208,7 +220,7 @@ module.exports = async (req, res) => {
   if (req.method === 'GET') {
     if (req.query && req.query.diag) { // GEÇİCİ-TANI
       const q = String(req.query.diag).slice(0, 120), o = {};
-      for (const [n, fn] of [['ddg', ddgSearch], ['bing', bingSearch]]) { try { const r = await fn(q); o[n] = { status: r.status, raw: r.urls.length, urls: cleanUrls(r.urls, 6) }; } catch (e) { o[n] = { error: e.message }; } }
+      await Promise.all(Object.keys(ENGINES).map(async (n) => { try { const r = await ENGINES[n](q); o[n] = { status: r.status, raw: r.urls.length, urls: cleanUrls(r.urls, 5), head: r.urls.length ? undefined : r.head }; } catch (e) { o[n] = { error: e.message }; } }));
       return res.status(200).json(o);
     }
     return res.status(200).json({ ok: true, keyConfigured: !!key }); // durum kontrolü: key'in kendisi asla dönmez

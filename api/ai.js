@@ -137,8 +137,9 @@ async function generate(key, opts) {
 module.exports = async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST gerekli' });
   const key = process.env.GEMINI_API_KEY;
+  if (req.method === 'GET') return res.status(200).json({ ok: true, keyConfigured: !!key }); // durum kontrolü: key'in kendisi asla dönmez
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST gerekli' });
   if (!key) return res.status(501).json({ error: 'Sunucuda GEMINI_API_KEY tanımlı değil (Vercel → Settings → Environment Variables)', code: 'NO_SERVER_KEY' });
   try {
     await requireAdmin(req);

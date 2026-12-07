@@ -100,7 +100,7 @@ async function searchWeb(key, query, max = 6) {
       });
       const urls = cleanUrls(r.text.match(/https?:\/\/[^\s)>\]"'`*]+/g) || [], max);
       if (urls.length) return urls;
-    } catch (e) { if (e.code === 'BAD_KEY' || e.code === 'QUOTA') throw e; }
+    } catch (e) { if (['BAD_KEY', 'QUOTA', 'BUSY'].includes(e.code)) throw e; }
   }
   return [];
 }
@@ -153,30 +153,40 @@ async function runModel(key, model, { prompt, urlCtx, maxTokens }) {
   throw last;
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isBusy = (e) => [500, 502, 503, 504].includes(e.status) || /high demand|overloaded|unavailable|try again/i.test(e.message || '');
+const goneModels = new Set(); // "artık yok" diyen modeller bu örnekte bir daha denenmez
+const isGone = (e) => e.status === 404 || /no longer available|not found/i.test(e.message || '');
+
+// Modelleri dener; Google "yoğunluk" (503) verirse bekleyip tekrar dener (geçici durum).
 async function generate(key, opts) {
-  const errs = []; let quota = 0, tried = 0;
-  const tryList = async (ms) => {
-    for (const m of ms) {
+  const DELAYS = [0, 3000, 7000, 12000];
+  let errs = [];
+  for (let round = 0; round < DELAYS.length; round++) {
+    if (DELAYS[round]) await sleep(DELAYS[round]);
+    errs = []; let quota = 0, busy = 0, tried = 0;
+    let models;
+    try { models = (await listModels(key)).slice(0, 6); } catch (e) { if (e.code === 'BAD_KEY') throw e; models = []; }
+    models = models.filter((m) => !goneModels.has(m));
+    if (lastGood) models = [lastGood, ...models.filter((m) => m !== lastGood)];
+    if (!models.length) throw err('Bu API key ile kullanılabilir Gemini Flash modeli bulunamadı', 502);
+    for (const m of models.slice(0, 5)) {
       tried++;
       try { const r = await runModel(key, m, opts); lastGood = m; return r; }
       catch (e) {
         if (e.code === 'BAD_KEY') throw e;
         if (e.code === 'QUOTA') quota++;
-        errs.push(m + ': ' + String(e.message).replace(/\s+/g, ' ').slice(0, 110));
+        else if (isBusy(e)) busy++;
+        if (isGone(e)) { goneModels.add(m); if (lastGood === m) lastGood = null; }
+        errs.push(m + ': ' + String(e.message).replace(/\s+/g, ' ').slice(0, 90));
       }
     }
-    return null;
-  };
-  const cached = lastGood;
-  let res = cached ? await tryList([cached]) : null;
-  if (!res) {
-    lastGood = null; listCache = cached ? { t: 0, names: [] } : listCache; // hatırlanan model bozulduysa listeyi yenile
-    const found = (await listModels(key)).filter((m) => m !== cached).slice(0, 6);
-    if (!found.length && !cached) throw err('Bu API key ile kullanılabilir Gemini Flash modeli bulunamadı', 502);
-    res = await tryList(found);
+    if (quota && quota === tried) throw err('Gemini ücretsiz kotası doldu — birkaç dakika sonra tekrar dene', 429, 'QUOTA');
+    if (!busy && !quota) break;            // yoğunluk/kota değil (ör. model kapalı): beklemek çözmez
   }
-  if (res) return res;
-  if (quota && quota === tried) throw err('Gemini ücretsiz kotası doldu — birkaç dakika sonra tekrar dene', 429, 'QUOTA');
+  if (errs.some((x) => /high demand|overloaded|unavailable/i.test(x))) {
+    throw err('Google Gemini şu an aşırı yoğun (geçici). 1-2 dakika sonra tekrar dene.', 503, 'BUSY');
+  }
   throw err('Hiçbir Gemini modeli yanıt vermedi → ' + errs.join(' | '), 502);
 }
 

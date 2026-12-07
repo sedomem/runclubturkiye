@@ -218,6 +218,15 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   const key = process.env.GEMINI_API_KEY;
   if (req.method === 'GET') {
+    if (req.query && req.query.diagai && key) { // GEÇİCİ-TANI: arama sayfasını Gemini'nin okuyucusu okuyabiliyor mu?
+      const q = encodeURIComponent(String(req.query.diagai).slice(0, 120)), o = {};
+      const urls = { google: 'https://www.google.com/search?hl=tr&q=' + q, ddg: 'https://html.duckduckgo.com/html/?q=' + q, bing: 'https://www.bing.com/search?setlang=tr&q=' + q, brave: 'https://search.brave.com/search?q=' + q };
+      await Promise.all(Object.keys(urls).map(async (n) => {
+        try { const r = await generate(key, { prompt: 'Şu arama sonucu sayfasını oku ve ilk 5 sonucun başlığını ve URL\'sini listele. Sayfayı okuyamazsan "OKUNAMADI" yaz, uydurma: ' + urls[n], urlCtx: true, maxTokens: 1500 }); o[n] = { model: r.model, text: r.text.slice(0, 600) }; }
+        catch (e) { o[n] = { error: String(e.message).slice(0, 200) }; }
+      }));
+      return res.status(200).json(o);
+    }
     if (req.query && req.query.diag) { // GEÇİCİ-TANI
       const q = String(req.query.diag).slice(0, 120), o = {};
       await Promise.all(Object.keys(ENGINES).map(async (n) => { try { const r = await ENGINES[n](q); o[n] = { status: r.status, raw: r.urls.length, urls: cleanUrls(r.urls, 5), head: r.urls.length ? undefined : r.head }; } catch (e) { o[n] = { error: e.message }; } }));

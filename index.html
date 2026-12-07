@@ -4034,36 +4034,71 @@ window._aiRaceFill=function(parsed,raceUrl){
   const vEl=document.getElementById('ar-verified');if(vEl&&(parsed.kaynaklar||[]).length)vEl.value=new Date().toISOString().slice(0,10);
 };
 
-// ── AI: YARIŞ ADINDAN WEB'DE ARA VE DOLDUR ──
+// ── GEMINI ORTAK YARDIMCI (yarış + blog AI formları bunu kullanır) ──
+// Google eski modelleri kapattığı için model adı tek yerde; "-latest" takma adı güncel modele otomatik gider.
+window.GEMINI_MODELS=['gemini-flash-latest','gemini-2.5-flash'];
+window._geminiKey=()=>document.getElementById('ai-api-key')?.value?.trim()||localStorage.getItem('rct_gemini_key')||'';
+window._isUrl=s=>/^https?:\/\/\S+$/i.test((s||'').trim());
+window._gemini=async(prompt,{search=false,urlCtx=false,maxTokens=8192}={})=>{
+  const key=window._geminiKey();
+  if(!key){const e=new Error('Google AI Studio API key girin (AIzaSy...)');e.code='NO_KEY';throw e;}
+  const tools=[];if(search)tools.push({google_search:{}});if(urlCtx)tools.push({url_context:{}});
+  const variants=tools.length>1?[tools,tools.slice(0,1)]:[tools];
+  let lastErr;
+  for(const model of window.GEMINI_MODELS){
+    for(const t of variants){
+      const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:maxTokens}};
+      if(t.length)body.tools=t;
+      let resp;
+      try{resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});}
+      catch(e){lastErr=new Error('Bağlantı hatası: '+e.message);continue;}
+      const data=await resp.json().catch(()=>({}));
+      if(resp.ok&&!data.error){
+        const cand=data.candidates?.[0];
+        const text=(cand?.content?.parts||[]).filter(p=>p.text).map(p=>p.text).join('');
+        if(!text){lastErr=new Error('AI boş yanıt döndürdü'+(cand?.finishReason?' ('+cand.finishReason+')':''));continue;}
+        const links=(cand.groundingMetadata?.groundingChunks||[]).map(c=>c.web?.uri).filter(Boolean);
+        return {text,links};
+      }
+      const msg=data.error?.message||('HTTP '+resp.status);
+      lastErr=new Error(msg);lastErr.status=resp.status;
+      if((resp.status===400&&/API key/i.test(msg))||resp.status===403){lastErr.code='BAD_KEY';lastErr.message='API key geçersiz veya yetkisiz — Google AI Studio\'dan yeni key al';throw lastErr;}
+      if(resp.status===429)lastErr.code='QUOTA';
+    }
+  }
+  if(lastErr&&lastErr.code==='QUOTA')lastErr.message='Gemini ücretsiz kotası doldu — birkaç dakika sonra tekrar dene';
+  throw lastErr||new Error('AI yanıt vermedi');
+};
+window._geminiJSON=async(prompt,opts)=>{
+  const {text,links}=await window._gemini(prompt,opts);
+  const a=text.indexOf('{'),b=text.lastIndexOf('}');
+  if(a<0||b<a)throw new Error('AI yanıtında JSON bulunamadı');
+  try{return {parsed:JSON.parse(text.slice(a,b+1)),links};}
+  catch{throw new Error('AI yanıtı okunamadı, tekrar dene');}
+};
+
+// Yarış alanları — iki yarış AI akışı da aynı şemayı kullanır
+window._RACE_SCHEMA={yaris_adi:"Yarışın tam adı",tarih:"YYYY-MM-DD",konum:"Şehir / Mekan",mesafe:"42 km",hakkinda:"Yarış hakkında 3-5 cümle açıklama. Türkçe olsun.",web_sitesi:"https://...",telefon:"",email:"",iletisim:"Kayıt ve bilgi için iletişim bilgisi",gorsel_url:"",tur:"road | trail | ultra | night (yol, patika, ultra trail, gece koşusu)",baslangic_saati:"07:00",ucret:"Mesafe bazında kayıt ücretleri, örn: 42K ₺800 · 10K ₺400",son_kayit:"YYYY-MM-DD",kayit_linki:"https://...",mesafe_detaylari:"Her satır: Ad | Tırmanış | Kesme süresi | Start | Ücret",program:"Her satır: YYYY-MM-DD | Saat | Etkinlik | Yer (kit dağıtımı, startlar, ödül töreni)",zorunlu_ekipman:"Her satıra bir madde",parkur:"Parkur zemini, tırmanış, su istasyonları",ulasim:"Ulaşım, servis, konaklama bilgisi"};
+
+// ── AI: YARIŞ ADI VEYA LİNKİNDEN WEB'DE ARA VE DOLDUR ──
 window.aiRaceByName=async()=>{
-  const name=(document.getElementById('ar-ai-name')?.value||'').trim();
-  if(name.length<4){toast('Yarış adını yaz (ör. Antalya Ultra Maratonu 2026)','err');return;}
+  const q=(document.getElementById('ar-ai-name')?.value||'').trim();
+  if(q.length<4){toast('Yarış adını veya linkini yaz','err');return;}
+  const byUrl=window._isUrl(q);
   const btn=document.getElementById('ai-race-name-btn'),st=document.getElementById('ai-race-name-status'),note=document.getElementById('ai-race-name-note');
   if(btn){btn.disabled=true;btn.textContent='⏳ Aranıyor... (30-60 sn)';}if(st)st.style.display='flex';if(note)note.innerHTML='';
-  const prompt=`Türkiye'deki koşu yarışı için bilgi topla: "${name}". Bugün: ${new Date().toISOString().slice(0,10)}.
-1) Önce yarışın RESMİ web sitesini ve resmi kayıt sayfasını bul (organizatör sitesi, kosu.taf.org.tr, apphurra.com, hermesentry.com, gotix, runawayzone vb.).
+  const prompt=`Türkiye'deki koşu yarışı için bilgi topla: ${byUrl?'yarış sayfası '+q:'"'+q+'"'}. Bugün: ${new Date().toISOString().slice(0,10)}.
+1) ${byUrl?'Verilen sayfayı oku; eksik bilgiler için yarışın adıyla resmi siteyi de ara.':'Önce yarışın RESMİ web sitesini ve resmi kayıt sayfasını bul (organizatör sitesi, kosu.taf.org.tr, apphurra.com, hermesentry.com, gotix, runawayzone vb.).'}
 2) Resmi kaynakta olmayan bilgi için yarışın adıyla yayınlanmış diğer güvenilir kaynaklara bak (ITRA, haber siteleri, belediye duyuruları).
 3) Kaynakları karşılaştır. Çelişki varsa resmi kaynağı esas al ve çelişkiyi "uyarilar" alanına yaz. En güncel (gelecek) edisyonun bilgisini ver, eski yılın bilgisini kullanma.
-Bilgiyi UYDURMA; bulamadığın alanı boş bırak. Ücretleri ₺ ile, saatleri 24 saat formatında yaz. "hakkinda" 3-5 cümle, kendi cümlelerinle Türkçe olsun.
+Bilgiyi UYDURMA; bulamadığın veya okuyamadığın alanı boş bırak. Ücretleri ₺ ile, saatleri 24 saat formatında yaz. "hakkinda" 3-5 cümle, kendi cümlelerinle Türkçe olsun.
 En sonda SADECE şu JSON'u ver (öncesinde/sonrasında açıklama yazma):
-`+JSON.stringify(Object.assign({   "yaris_adi": "Yarışın tam adı",   "tarih": "YYYY-MM-DD",   "konum": "Şehir / Mekan",   "mesafe": "42 km",   "hakkinda": "Yarış hakkında 3-5 cümle açıklama. Türkçe olsun.",   "web_sitesi": "https://...",   "telefon": "",   "email": "",   "iletisim": "Kayıt ve bilgi için iletişim bilgisi",   "gorsel_url": "",   "tur": "road | trail | ultra | night (yol, patika, ultra trail, gece koşusu)",   "baslangic_saati": "07:00",   "ucret": "Mesafe bazında kayıt ücretleri, örn: 42K ₺800 · 10K ₺400",   "son_kayit": "YYYY-MM-DD",   "kayit_linki": "https://...",   "mesafe_detaylari": "Her satır: Ad | Tırmanış | Kesme süresi | Start | Ücret",   "program": "Her satır: YYYY-MM-DD | Saat | Etkinlik | Yer (kit dağıtımı, startlar, ödül töreni)",   "zorunlu_ekipman": "Her satıra bir madde",   "parkur": "Parkur zemini, tırmanış, su istasyonları",   "ulasim": "Ulaşım, servis, konaklama bilgisi" },{kaynaklar:['kullandığın kaynak URL\'leri'],uyarilar:'kaynaklar arası çelişkiler / teyit edilemeyenler'}),null,1);
+`+JSON.stringify(Object.assign({},window._RACE_SCHEMA,{kaynaklar:['kullandığın kaynak URL\'leri'],uyarilar:'kaynaklar arası çelişkiler / teyit edilemeyenler'}),null,1);
   try{
-    // API key — önce input'tan, sonra sessionStorage'dan al
-    const apiKey=document.getElementById('ai-api-key')?.value?.trim()||
-                 sessionStorage.getItem('rct_api_key')||'';
-    if(!apiKey){toast('Google AI Studio API key girin (AIzaSy...)','err');if(btn){btn.disabled=false;btn.textContent='🔎 İsimden bul ve doldur';}if(st)st.style.display='none';return;}
-    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-    const resp=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{temperature:0.2,maxOutputTokens:4000}})});
-    if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+resp.status);}
-    const data=await resp.json();
-    if(data.error)throw new Error(data.error.message||'AI hatası');
-    let raw='';
-    for(const part of(data.candidates?.[0]?.content?.parts||[])){if(part.text)raw+=part.text;}
-    const m=raw.match(/\{[\s\S]*\}/);
-    if(!m)throw new Error('AI yanıtında JSON bulunamadı');
-    const parsed=JSON.parse(m[0]);
-    parsed.kaynaklar=[...new Set((parsed.kaynaklar||[]).filter(u=>/^https?:\/\//.test(u)))];
-    if(!parsed.yaris_adi)parsed.yaris_adi=name;
+    const {parsed,links}=await window._geminiJSON(prompt,{search:true,urlCtx:byUrl});
+    parsed.kaynaklar=[...new Set([...(byUrl?[q]:[]),...(parsed.kaynaklar||[])].filter(u=>/^https?:\/\//.test(u)))];
+    if(!parsed.kaynaklar.length)parsed.kaynaklar=[...new Set(links)].slice(0,5);
+    if(!parsed.yaris_adi&&!byUrl)parsed.yaris_adi=q;
     window._aiRaceFill(parsed,'');
     if(note){
       const e=window.RD.esc;
@@ -4073,29 +4108,25 @@ En sonda SADECE şu JSON'u ver (öncesinde/sonrasında açıklama yazma):
     }
     toast('✅ Bilgiler bulundu ve forma yazıldı — kontrol edip kaydet','ok');
     document.getElementById('ar-name')?.scrollIntoView({behavior:'smooth',block:'center'});
-  }catch(e){console.error('AI isimden arama:',e);toast('AI arama hatası: '+e.message,'err');}
-  finally{if(btn){btn.disabled=false;btn.textContent='🔎 İsimden bul ve doldur';}if(st)st.style.display='none';}
+  }catch(e){console.error('AI yarış arama:',e);toast('AI hatası: '+e.message,'err');}
+  finally{if(btn){btn.disabled=false;btn.textContent='🔎 İsimden / linkten bul ve doldur';}if(st)st.style.display='none';}
 };
 
+// ── AI: YAPIŞTIRILAN METİN (+ opsiyonel link) İLE YARIŞ FORMU ──
 window.aiRaceAssist=async()=>{
   const raceUrl=(document.getElementById('ar-race-url')?.value||'').trim();
   const raceText=(document.getElementById('ar-race-text')?.value||'').trim();
-
-  if(!raceUrl&&!raceText){
-    toast('URL veya yarış metni girin','err');
-    return;
-  }
-
+  if(!raceUrl&&!raceText){toast('URL veya yarış metni girin','err');return;}
   const statusEl=document.getElementById('ai-race-status');
   const btnEl=document.getElementById('ai-race-doldur-btn');
   if(statusEl)statusEl.style.display='flex';
   if(btnEl){btnEl.disabled=true;btnEl.textContent='⏳ Analiz ediliyor...';}
-
+  const useUrl=window._isUrl(raceUrl);
   const prompt=`Sen bir Türk koşu platformu (RunClubTürkiye) için yarış bilgilerini çıkaran bir asistandasın.
 
-${raceUrl?`Yarış URL: ${raceUrl}`:''}
+${raceUrl?`Yarış URL: ${raceUrl}${useUrl&&!raceText?' (bu sayfayı oku)':''}`:''}
 ${raceText?`Yarış sayfasının içeriği:
-${raceText.substring(0,4000)}`:''}
+${raceText.substring(0,6000)}`:''}
 
 Yukarıdaki bilgilerden yarış verilerini çıkar. Tarih formatı YYYY-MM-DD olmalı.
 Mesafe bilgisini "42 km", "21.1 km", "10 km" formatında ver.
@@ -4104,63 +4135,15 @@ Web sitesi tam URL olsun (https:// ile başlasın).
 Görsel URL: sayfada geçen en büyük yarış görseli URL'si varsa ver, yoksa boş bırak.
 
 SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma, açıklama ekleme:
-{
-  "yaris_adi": "Yarışın tam adı",
-  "tarih": "YYYY-MM-DD",
-  "konum": "Şehir / Mekan",
-  "mesafe": "42 km",
-  "hakkinda": "Yarış hakkında 3-5 cümle açıklama. Türkçe olsun.",
-  "web_sitesi": "https://...",
-  "telefon": "",
-  "email": "",
-  "iletisim": "Kayıt ve bilgi için iletişim bilgisi",
-  "gorsel_url": "",
-  "tur": "road | trail | ultra | night (yol, patika, ultra trail, gece koşusu)",
-  "baslangic_saati": "07:00",
-  "ucret": "Mesafe bazında kayıt ücretleri, örn: 42K ₺800 · 10K ₺400",
-  "son_kayit": "YYYY-MM-DD",
-  "kayit_linki": "https://...",
-  "mesafe_detaylari": "Her satır: Ad | Tırmanış | Kesme süresi | Start | Ücret",
-  "program": "Her satır: YYYY-MM-DD | Saat | Etkinlik | Yer (kit dağıtımı, startlar, ödül töreni)",
-  "zorunlu_ekipman": "Her satıra bir madde",
-  "parkur": "Parkur zemini, tırmanış, su istasyonları",
-  "ulasim": "Ulaşım, servis, konaklama bilgisi"
-}
-Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
-
+${JSON.stringify(window._RACE_SCHEMA,null,2)}
+Metinde/sayfada olmayan bilgiyi UYDURMA; bilinmeyen veya okunamayan alanı boş bırak.`;
   try{
-    // API key — önce input'tan, sonra sessionStorage'dan al
-    const apiKey=document.getElementById('ai-api-key')?.value?.trim()||
-                 sessionStorage.getItem('rct_api_key')||'';
-    if(!apiKey){toast('Google AI Studio API key girin (AIzaSy...)','err');if(statusEl)statusEl.style.display='none';if(btnEl){btnEl.disabled=false;btnEl.textContent='🤖 AI ile Doldur';}return;}
-    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-    const resp=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:2000}})});
-    if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err.error?.message||`HTTP ${resp.status}`);}
-    const data=await resp.json();
-    let raw='';
-    for(const part of(data.candidates?.[0]?.content?.parts||[])){if(part.text)raw+=part.text;}
-
-    // JSON parse — kod bloğu varsa temizle
-    const clean=raw.replace(/^```json?\s*/,'').replace(/\s*```$/,'').trim();
-    let parsed;
-    try{parsed=JSON.parse(clean);}
-    catch{
-      const m=raw.match(/\{[\s\S]*\}/);
-      if(m)parsed=JSON.parse(m[0]);
-      else throw new Error('AI yanıtı JSON formatında değil: '+raw.substring(0,100));
-    }
-
+    const {parsed}=await window._geminiJSON(prompt,{urlCtx:useUrl&&!raceText});
     window._aiRaceFill(parsed,raceUrl);
-
-    // Temizle
     document.getElementById('ar-race-url').value='';
     document.getElementById('ar-race-text').value='';
-
     toast('✅ Yarış bilgileri AI tarafından dolduruldu! Kontrol et ve kaydet.','ok');
-
-    // Forma scroll
     document.getElementById('ar-name')?.scrollIntoView({behavior:'smooth',block:'center'});
-
   }catch(e){
     console.error('AI Race error:',e);
     toast('AI hatası: '+e.message,'err');
@@ -4170,71 +4153,50 @@ Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
   }
 };
 
+// ── AI: BLOG — haber linki / konu-başlık / yapıştırılan metin ──
 window.aiBlogAssist=async()=>{
-  const newsUrl=document.getElementById('ab-news-url')?.value?.trim()||'';
+  const q=document.getElementById('ab-news-url')?.value?.trim()||'';
   const newsText=document.getElementById('ab-news-text')?.value?.trim()||'';
-
-  if(!newsUrl&&!newsText){
-    toast('URL veya haber metni girin','err');
-    return;
-  }
-
+  if(!q&&!newsText){toast('Haber linki, konu başlığı veya haber metni girin','err');return;}
+  const byUrl=window._isUrl(q);
+  const readUrl=byUrl&&!newsText;          // metin yoksa linki Gemini okusun
+  const research=!!q&&!byUrl&&!newsText;   // link değil konu yazıldıysa web'de araştırsın
   const statusEl=document.getElementById('ai-blog-status');
   const btnEl=document.getElementById('ai-doldur-btn');
   if(statusEl)statusEl.style.display='flex';
   if(btnEl){btnEl.disabled=true;btnEl.textContent='⏳ İşleniyor...';}
+  const kaynak=newsText?`Haber içeriği:\n${newsText.substring(0,8000)}`
+    :readUrl?`Kaynak haber sayfası: ${q} (sayfayı oku; okuyamazsan uydurma, boş JSON alanı bırak)`
+    :`Konu: "${q}" — web'de güncel ve güvenilir kaynaklara bakarak araştır, bilgi uydurma.`;
+  const prompt=`Sen RunClubTürkiye (Türkiye koşu topluluğu platformu) için SEO odaklı Türkçe içerik üreten bir editörsün. Bugün: ${new Date().toISOString().slice(0,10)}.
 
-  const prompt=`Sen RunClubTürkiye platformu için SEO odaklı Türkçe içerik üreten bir editörsün.
+${kaynak}
+${byUrl&&newsText?`Kaynak URL: ${q}`:''}
 
-${newsUrl?`Kaynak URL: ${newsUrl}`:''}
-${newsText?`Haber içeriği:\n${newsText.substring(0,3000)}`:''}
-
-Bu haberi RunClubTürkiye koşu topluluğu için yeniden yaz. Motive edici, ilgi çekici ve SEO uyumlu olsun.
+Bunu RunClubTürkiye okurları için KENDİ CÜMLELERİNLE yeniden yaz (kaynaktan cümle kopyalama). Motive edici, ilgi çekici, doğru ve SEO uyumlu olsun. Rakam, tarih, isim gibi olguları kaynağa sadık tut, uydurma.
+"icerik" alanı HTML olsun: <h2> alt başlıkları ve <p> paragrafları kullan, en az 300 kelime.${byUrl?` Sonuna şu paragrafı ekle: <p>Kaynak: ${q}</p>`:''}
 
 SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma:
-{"baslik":"Başlık max 65 karakter","icerik":"En az 300 kelime içerik, paragraflar halinde","etiketler":["etiket1","etiket2","etiket3"],"meta_baslik":"50-60 karakter meta başlık","meta_aciklama":"150-160 karakter meta açıklama"}`;
-
+{"baslik":"Başlık max 65 karakter","icerik":"<h2>..</h2><p>..</p>","kategori":"Haber | Sağlık | Teknoloji | Yarış | Antrenman | Ürün İnceleme (birini seç)","etiketler":["etiket1","etiket2","etiket3"],"meta_baslik":"50-60 karakter meta başlık","meta_aciklama":"150-160 karakter meta açıklama"}`;
   try{
-    let raw='';
-
-    const apiKey=document.getElementById('ai-api-key')?.value?.trim()||sessionStorage.getItem('rct_api_key')||'';
-    if(!apiKey){showAiBlogManualMode();return;}
-    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-    const resp=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1500}})});
-    if(!resp.ok){
-      const err=await resp.json().catch(()=>({}));
-      if(resp.status===400||resp.status===403){showAiBlogManualMode();return;}
-      throw new Error(err.error?.message||`HTTP ${resp.status}`);
-    }
-    const data=await resp.json();
-    for(const part of(data.candidates?.[0]?.content?.parts||[])){if(part.text)raw+=part.text;}
-
-    // JSON parse
-    const clean=raw.replace(/^```json?\s*/,'').replace(/\s*```$/,'').trim();
-    let parsed;
-    try{parsed=JSON.parse(clean);}
-    catch{
-      const m=raw.match(/\{[\s\S]*\}/);
-      if(m)parsed=JSON.parse(m[0]);
-      else throw new Error('AI yanıtı parse edilemedi');
-    }
-
+    const {parsed}=await window._geminiJSON(prompt,{search:research,urlCtx:readUrl});
+    if(!parsed.baslik||!parsed.icerik)throw new Error('AI içerik üretemedi'+(readUrl?' — site okunamadıysa haber metnini yapıştırıp tekrar dene':''));
     const set=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val||'';};
     set('ab-title',parsed.baslik);
-    if(window._quillEditor)window._quillEditor.root.innerHTML=parsed.icerik;else set('ab-body',parsed.icerik);
+    const html=/<\w+[^>]*>/.test(parsed.icerik)?parsed.icerik:parsed.icerik.split(/\n{2,}/).map(p=>'<p>'+p.trim()+'</p>').join('');
+    if(window._quillEditor)window._quillEditor.root.innerHTML=html;else set('ab-body',html);
     set('ab-tags',(parsed.etiketler||[]).join(', '));
     set('ab-meta-title',parsed.meta_baslik);
     set('ab-meta-desc',parsed.meta_aciklama);
+    const katEl=document.getElementById('ab-kategori');
+    if(katEl&&[].some.call(katEl.options,o=>o.value===parsed.kategori))katEl.value=parsed.kategori;
     updateSeoScore&&updateSeoScore();
-    toast('Blog AI ile dolduruldu ✓','ok');
-
+    toast('✅ Blog AI ile dolduruldu — kontrol edip Yayınla','ok');
+    document.getElementById('ab-title')?.scrollIntoView({behavior:'smooth',block:'center'});
   }catch(e){
     console.error('AI Blog error:',e);
-    if(e.message.includes('api-key')||e.message.includes('401')){
-      showAiBlogManualMode();
-    }else{
-      toast('AI hatası: '+e.message,'err');
-    }
+    if(e.code==='NO_KEY')showAiBlogManualMode();
+    else toast('AI hatası: '+e.message,'err');
   }finally{
     if(statusEl)statusEl.style.display='none';
     if(btnEl){btnEl.disabled=false;btnEl.textContent='🤖 AI ile Doldur';}
@@ -9852,16 +9814,16 @@ function renderAdminSection(sec){
           <h3>🤖 AI Yarış Asistanı</h3>
           <div style="background:var(--card);border:1.5px solid var(--or);border-radius:10px;padding:12px;margin-bottom:14px">
             <div style="font-weight:800;font-size:13px;margin-bottom:6px">🔎 Yarış adından otomatik doldur</div>
-            <p style="font-size:12px;color:var(--muted);margin:0 0 8px">Sadece yarışın adını yaz; AI resmi siteyi ve diğer kaynakları web'de arar, karşılaştırır ve formu doldurur (tarih, mesafeler, program, ücret, kayıt linki, zorunlu ekipman...).</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="ar-ai-name" placeholder="ör. St Paul Ultra Trail 2027" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')aiRaceByName()"/><button class="btn btn-or" id="ai-race-name-btn" onclick="aiRaceByName()">🔎 İsimden bul ve doldur</button></div>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 8px">Yarışın <b>adını veya linkini</b> yapıştır; AI resmi siteyi ve diğer kaynakları web'de arar, karşılaştırır ve formu doldurur (tarih, mesafeler, program, ücret, kayıt linki, zorunlu ekipman...). Sen sadece kontrol edip kaydet.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="ar-ai-name" placeholder="Yarış adı veya linki — ör. St Paul Ultra Trail 2027 / https://..." style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')aiRaceByName()"/><button class="btn btn-or" id="ai-race-name-btn" onclick="aiRaceByName()">🔎 İsimden / linkten bul ve doldur</button></div>
             <div class="ai-loading" id="ai-race-name-status" style="display:none"><div class="spinner"></div><span>Web'de aranıyor, kaynaklar karşılaştırılıyor...</span></div>
             <div id="ai-race-name-note"></div>
           </div>
           <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Ya da yarış linkini <b>ve/veya</b> yarış sayfasının metnini yapıştır → AI formu otomatik doldursun.</p>
           <div style="background:rgba(232,98,42,.08);border:1px solid rgba(232,98,42,.2);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
             <span style="font-size:13px;color:var(--muted);white-space:nowrap">🔑 API Key:</span>
-            <input type="password" id="ai-api-key" placeholder="AIzaSy... (aistudio.google.com'dan ücretsiz)" style="flex:1;font-size:12px;font-family:monospace" oninput="sessionStorage.setItem('rct_api_key',this.value)"/>
-            <span style="font-size:10px;color:var(--muted);white-space:nowrap">Sayfa kapanınca silinir</span>
+            <input type="password" id="ai-api-key" placeholder="${localStorage.getItem('rct_gemini_key')?'✓ Kayıtlı — değiştirmek için yeni key yapıştır':'AIzaSy... (aistudio.google.com — ücretsiz)'}" style="flex:1;font-size:12px;font-family:monospace" oninput="if(this.value.trim())localStorage.setItem('rct_gemini_key',this.value.trim())"/>
+            <span style="font-size:10px;color:var(--muted);white-space:nowrap">Bu tarayıcıda saklanır (yarış + blog)</span>
           </div>
           <div style="display:flex;gap:8px;margin-bottom:8px">
             <input type="text" id="ar-race-url" placeholder="https://apphurra.com/etkinlik/... (opsiyonel — site izin veriyorsa)" style="flex:1;font-size:12px"/>
@@ -9920,13 +9882,13 @@ function renderAdminSection(sec){
         <!-- ✅ AI BLOG ASSİSTANI -->
         <div class="ai-assistant-box">
           <h3>🤖 AI Blog Asistanı</h3>
-          <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Haber linkini <b>ve/veya</b> haber metnini yapıştır → AI RunClubTürkiye için yeniden yazsın.</p>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Haber <b>linkini</b> ya da <b>konu/başlığı</b> yapıştır → AI haberi okuyup/araştırıp RunClubTürkiye için yazsın; başlık, içerik, kategori, etiket ve SEO alanlarını doldursun. Sen sadece kontrol edip Yayınla.</p>
           <div style="display:flex;gap:8px;margin-bottom:8px">
-            <input type="text" id="ab-news-url" placeholder="https://... (opsiyonel — haber linki)" style="flex:1;font-size:12px"/>
+            <input type="text" id="ab-news-url" placeholder="Haber linki (https://...) veya konu/başlık — ör. İstanbul Maratonu kayıtları" style="flex:1;font-size:12px"/>
           </div>
           <div class="form-grp">
-            <label>Haber Metni (haberi kopyalayıp buraya yapıştır — gerekli)</label>
-            <textarea id="ab-news-text" rows="4" placeholder="Haberin tam metnini buraya yapıştır. Site açılmıyorsa veya AI link okuyamıyorsa bu alan üzerinden çalışır..."></textarea>
+            <label>Haber Metni (opsiyonel — site açılmazsa buraya yapıştır)</label>
+            <textarea id="ab-news-text" rows="4" placeholder="Link okunamazsa haberin tam metnini buraya yapıştır; doluysa AI öncelikle bu metni kullanır..."></textarea>
           </div>
           <button class="btn btn-or" id="ai-doldur-btn" onclick="aiBlogAssist()" style="white-space:nowrap">🤖 AI ile Doldur</button>
           <div class="ai-loading" id="ai-blog-status" style="display:none"><div class="spinner"></div><span>AI yazıyor...</span></div>

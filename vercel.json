@@ -1,6 +1,7 @@
 {
   "functions": {
-    "api/render.js": { "includeFiles": "{index.html,api/_cities.js}" }
+    "api/render.js": { "includeFiles": "{index.html,api/_cities.js}" },
+    "api/ai.js": { "maxDuration": 120 }
   },
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap?type=index" },

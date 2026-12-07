@@ -3,7 +3,6 @@
 // Yalnızca giriş yapmış süper admin / grup admin çağırabilir (Firebase kimlik jetonu sunucuda doğrulanır).
 // Model adı sabit değil: Google modelleri sık kapattığı için anahtarın erişebildiği güncel Flash modeli keşfedilir.
 const ORIGINS = ['https://www.runclubturkiye.com', 'https://runclubturkiye.com'];
-const FB_API_KEY = 'AIzaSyCpr0QnKgm4AugAIZB0WdvBBn45ZeNmChs'; // Firebase web anahtarı (zaten sitede herkese açık)
 const PROJECT = 'runclubturkiye';
 const SUPER_EMAIL = 'sedomem@gmail.com';
 const ADMIN_ROLES = ['superadmin', 'groupadmin'];
@@ -30,30 +29,54 @@ async function readBody(req) {
 const err = (message, status, code) => Object.assign(new Error(message), { status, code });
 
 // ── Yetki: Firebase kimlik jetonu → süper admin / grup admin mi? ──
+// Jeton, Google'ın herkese açık sertifikalarıyla sunucuda doğrulanır (API anahtarı / referer kısıtına bağlı değil).
+const crypto = require('crypto');
+const CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let certCache = { t: 0, certs: {} };
+async function certs() {
+  if (Date.now() - certCache.t < 60 * 60 * 1000 && Object.keys(certCache.certs).length) return certCache.certs;
+  const r = await fetch(CERTS_URL);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j) throw err('Google sertifikaları alınamadı', 502);
+  certCache = { t: Date.now(), certs: j };
+  return j;
+}
+const b64 = (s) => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+async function verifyIdToken(idToken) {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw err('Oturum geçersiz, sayfayı yenileyip tekrar giriş yap', 401, 'NO_AUTH');
+  let head, p;
+  try { head = JSON.parse(b64(parts[0]).toString()); p = JSON.parse(b64(parts[1]).toString()); }
+  catch (_) { throw err('Oturum geçersiz, sayfayı yenileyip tekrar giriş yap', 401, 'NO_AUTH'); }
+  const pem = head.alg === 'RS256' && (await certs())[head.kid];
+  const sigOk = pem && crypto.createVerify('RSA-SHA256').update(parts[0] + '.' + parts[1]).verify(pem, b64(parts[2]));
+  const now = Math.floor(Date.now() / 1000);
+  if (!sigOk || p.iss !== 'https://securetoken.google.com/' + PROJECT || p.aud !== PROJECT || !p.sub || p.exp < now) {
+    throw err('Oturum süresi dolmuş veya geçersiz, sayfayı yenileyip tekrar giriş yap', 401, 'NO_AUTH');
+  }
+  return { uid: p.sub, email: (p.email || '').toLowerCase() };
+}
+
 const authCache = new Map(); // jeton → bitiş zamanı (sıcak örnekte tekrar sorguyu önler)
 async function requireAdmin(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   if (!m) throw err('Giriş yapmalısın', 401, 'NO_AUTH');
   const idToken = m[1];
   if ((authCache.get(idToken) || 0) > Date.now()) return;
-  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB_API_KEY, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }),
-  });
-  const j = await r.json().catch(() => ({}));
-  const u = r.ok && j.users && j.users[0];
-  if (!u) throw err('Oturum geçersiz, sayfayı yenileyip tekrar giriş yap', 401, 'NO_AUTH');
-  let ok = (u.email || '').toLowerCase() === SUPER_EMAIL;
+  const u = await verifyIdToken(idToken);
+  let ok = u.email === SUPER_EMAIL;
   if (!ok) { // rol, kullanıcının kendi profilinden okunur (Firestore kuralları kendi belgesine izin verir)
-    const d = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${u.localId}`, {
+    const d = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/users/${u.uid}`, {
       headers: { Authorization: 'Bearer ' + idToken },
     });
     const dj = await d.json().catch(() => ({}));
     ok = d.ok && ADMIN_ROLES.includes(dj.fields && dj.fields.role && dj.fields.role.stringValue);
+    if (!ok && !d.ok) throw err('Yetki okunamadı (' + String((dj.error && dj.error.message) || d.status).slice(0, 120) + ')', 403, 'FORBIDDEN');
   }
   if (!ok) throw err('Bu işlem için admin yetkisi gerekli', 403, 'FORBIDDEN');
   authCache.set(idToken, Date.now() + 5 * 60 * 1000);
   if (authCache.size > 200) authCache.clear();
-};
+}
 
 // ── Gemini: model keşfi + çağrı ──
 let lastGood = null;                          // çalışan son model (sıcak örnekte hatırlanır)

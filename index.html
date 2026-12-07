@@ -4051,27 +4051,18 @@ En sonda SADECE şu JSON'u ver (öncesinde/sonrasında açıklama yazma):
     // API key — önce input'tan, sonra sessionStorage'dan al
     const apiKey=document.getElementById('ai-api-key')?.value?.trim()||
                  sessionStorage.getItem('rct_api_key')||'';
-    const workerUrl=typeof CF_WORKER_URL!=='undefined'?CF_WORKER_URL:'';
-    const payload={model:'claude-haiku-5-5-20251001',max_tokens:4000,tools:[{type:'web_search_20250305',name:'web_search',max_uses:6}],messages:[{role:'user',content:prompt}]};
-    let resp;
-    if(apiKey){
-      resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','anthropic-version':'2023-06-01','x-api-key':apiKey,'anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(payload)});
-    } else if(workerUrl){
-      resp=await fetch(workerUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    } else {
-      throw new Error('API Key gerekli. Yukarıdaki alana Anthropic API key girin (sk-ant-...)');
-    }
+    if(!apiKey){toast('Google AI Studio API key girin (AIzaSy...)','err');if(btn){btn.disabled=false;btn.textContent='🔎 İsimden bul ve doldur';}if(st)st.style.display='none';return;}
+    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    const resp=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{temperature:0.2,maxOutputTokens:4000}})});
     if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+resp.status);}
     const data=await resp.json();
     if(data.error)throw new Error(data.error.message||'AI hatası');
-    const blocks=data.content||[];
-    const texts=blocks.filter(b=>b.type==='text').map(b=>b.text);
-    const raw=texts.join('\n');const m=raw.match(/\{[\s\S]*\}/);
+    let raw='';
+    for(const part of(data.candidates?.[0]?.content?.parts||[])){if(part.text)raw+=part.text;}
+    const m=raw.match(/\{[\s\S]*\}/);
     if(!m)throw new Error('AI yanıtında JSON bulunamadı');
     const parsed=JSON.parse(m[0]);
-    // Arama sonuçlarından gelen kaynakları da ekle
-    const found=[];blocks.forEach(b=>{if(b.type==='web_search_tool_result'&&Array.isArray(b.content))b.content.forEach(x=>x.url&&found.push(x.url));});
-    parsed.kaynaklar=[...new Set((parsed.kaynaklar||[]).filter(u=>/^https?:\/\//.test(u)))];if(!parsed.kaynaklar.length)parsed.kaynaklar=[...new Set(found)].slice(0,5);
+    parsed.kaynaklar=[...new Set((parsed.kaynaklar||[]).filter(u=>/^https?:\/\//.test(u)))];
     if(!parsed.yaris_adi)parsed.yaris_adi=name;
     window._aiRaceFill(parsed,'');
     if(note){
@@ -4138,47 +4129,16 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma, açıklama ek
 Metinde olmayan bilgiyi UYDURMA; bilinmeyen alanı boş bırak.`;
 
   try{
-    let raw='';
     // API key — önce input'tan, sonra sessionStorage'dan al
     const apiKey=document.getElementById('ai-api-key')?.value?.trim()||
                  sessionStorage.getItem('rct_api_key')||'';
-    const workerUrl=typeof CF_WORKER_URL!=='undefined'?CF_WORKER_URL:'';
-
-    if(workerUrl && !apiKey){
-      // Cloudflare Worker proxy (key gerektirmez)
-      const resp=await fetch(workerUrl,{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({model:'claude-haiku-5-5-20251001',max_tokens:2000,messages:[{role:'user',content:prompt}]})
-      });
-      if(!resp.ok)throw new Error(`Worker HTTP ${resp.status}`);
-      const data=await resp.json();
-      raw=data.content?.[0]?.text||data.response||data.text||'';
-    } else if(apiKey){
-      // Direkt Anthropic API — kullanıcının key'i ile
-      const resp=await fetch('https://api.anthropic.com/v1/messages',{
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'anthropic-version':'2023-06-01',
-          'x-api-key':apiKey,
-          'anthropic-dangerous-direct-browser-access':'true'
-        },
-        body:JSON.stringify({
-          model:'claude-haiku-5-5-20251001',
-          max_tokens:2000,
-          messages:[{role:'user',content:prompt}]
-        })
-      });
-      if(!resp.ok){
-        const err=await resp.json().catch(()=>({}));
-        throw new Error(err.error?.message||`HTTP ${resp.status}`);
-      }
-      const data=await resp.json();
-      raw=data.content?.[0]?.text||'';
-    } else {
-      throw new Error('API Key gerekli. Yukarıdaki alana Anthropic API key girin (sk-ant-...)');
-    }
+    if(!apiKey){toast('Google AI Studio API key girin (AIzaSy...)','err');if(statusEl)statusEl.style.display='none';if(btnEl){btnEl.disabled=false;btnEl.textContent='🤖 AI ile Doldur';}return;}
+    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    const resp=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:2000}})});
+    if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err.error?.message||`HTTP ${resp.status}`);}
+    const data=await resp.json();
+    let raw='';
+    for(const part of(data.candidates?.[0]?.content?.parts||[])){if(part.text)raw+=part.text;}
 
     // JSON parse — kod bloğu varsa temizle
     const clean=raw.replace(/^```json?\s*/,'').replace(/\s*```$/,'').trim();
@@ -4237,33 +4197,17 @@ SADECE şu JSON formatında yanıt ver, başka hiçbir şey yazma:
   try{
     let raw='';
 
-    const apiKey=sessionStorage.getItem('rct_api_key')||'';
-    if(CF_WORKER_URL && !apiKey){
-      // Cloudflare Worker proxy varsa kullan
-      const resp=await fetch(CF_WORKER_URL,{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt,model:'claude-haiku-5-5-20251001',max_tokens:1500})
-      });
-      if(!resp.ok)throw new Error(`Worker HTTP ${resp.status}`);
-      const data=await resp.json();
-      raw=data.content?.[0]?.text||data.response||data.text||'';
-    } else {
-      // Direkt API — key varsa kullan
-      const headers={'Content-Type':'application/json','anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
-      if(apiKey)headers['x-api-key']=apiKey;
-      const resp=await fetch('https://api.anthropic.com/v1/messages',{
-        method:'POST',headers,
-        body:JSON.stringify({model:'claude-haiku-5-5-20251001',max_tokens:1500,messages:[{role:'user',content:prompt}]})
-      });
-      if(!resp.ok){
-        const err=await resp.json().catch(()=>({}));
-        if(resp.status===401||err.error?.message?.includes('api-key')){showAiBlogManualMode();return;}
-        throw new Error(err.error?.message||`HTTP ${resp.status}`);
-      }
-      const data=await resp.json();
-      raw=data.content?.[0]?.text||'';
+    const apiKey=document.getElementById('ai-api-key')?.value?.trim()||sessionStorage.getItem('rct_api_key')||'';
+    if(!apiKey){showAiBlogManualMode();return;}
+    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    const resp=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1500}})});
+    if(!resp.ok){
+      const err=await resp.json().catch(()=>({}));
+      if(resp.status===400||resp.status===403){showAiBlogManualMode();return;}
+      throw new Error(err.error?.message||`HTTP ${resp.status}`);
     }
+    const data=await resp.json();
+    for(const part of(data.candidates?.[0]?.content?.parts||[])){if(part.text)raw+=part.text;}
 
     // JSON parse
     const clean=raw.replace(/^```json?\s*/,'').replace(/\s*```$/,'').trim();
@@ -9916,7 +9860,7 @@ function renderAdminSection(sec){
           <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Ya da yarış linkini <b>ve/veya</b> yarış sayfasının metnini yapıştır → AI formu otomatik doldursun.</p>
           <div style="background:rgba(232,98,42,.08);border:1px solid rgba(232,98,42,.2);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
             <span style="font-size:13px;color:var(--muted);white-space:nowrap">🔑 API Key:</span>
-            <input type="password" id="ai-api-key" placeholder="sk-ant-..." style="flex:1;font-size:12px;font-family:monospace" oninput="sessionStorage.setItem('rct_api_key',this.value)"/>
+            <input type="password" id="ai-api-key" placeholder="AIzaSy... (aistudio.google.com'dan ücretsiz)" style="flex:1;font-size:12px;font-family:monospace" oninput="sessionStorage.setItem('rct_api_key',this.value)"/>
             <span style="font-size:10px;color:var(--muted);white-space:nowrap">Sayfa kapanınca silinir</span>
           </div>
           <div style="display:flex;gap:8px;margin-bottom:8px">
@@ -9988,7 +9932,7 @@ function renderAdminSection(sec){
           <div class="ai-loading" id="ai-blog-status" style="display:none"><div class="spinner"></div><span>AI yazıyor...</span></div>
           <!-- Cloudflare Worker kurulmamışsa göster -->
           <div id="ai-manual-mode" style="display:none;margin-top:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:12px;font-size:12px;color:var(--muted)">
-            ⚠️ <b>API key gerekli.</b> AI asistanı için Cloudflare Worker proxy kurulması gerekiyor.<br>
+            ⚠️ <b>API key gerekli.</b> Yukarıdaki API Key alanına <a href="https://aistudio.google.com" target="_blank" style="color:var(--orange)">Google AI Studio</a>'dan aldığın ücretsiz key'i gir (AIzaSy...).<br>
             Şimdilik: Haberi yukarıdaki metin alanına yapıştır ve tekrar dene, ya da formu manuel doldur.
           </div>
         </div>

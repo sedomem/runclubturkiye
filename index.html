@@ -9786,22 +9786,22 @@ function renderAdminSection(sec){
         <div class="ai-assistant-box" style="margin-bottom:18px">
           <h3>🤖 AI Yarış Asistanı</h3>
           <div style="background:var(--card);border:1.5px solid var(--or);border-radius:10px;padding:12px;margin-bottom:14px">
-            <div style="font-weight:800;font-size:13px;margin-bottom:6px">🔎 Yarış adından otomatik doldur</div>
-            <p style="font-size:12px;color:var(--muted);margin:0 0 8px">Yarışın <b>adını veya linkini</b> yapıştır; AI resmi siteyi ve diğer kaynakları web'de arar, karşılaştırır ve formu doldurur (tarih, mesafeler, program, ücret, kayıt linki, zorunlu ekipman...). Sen sadece kontrol edip kaydet.</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="ar-ai-name" placeholder="Yarış adı veya linki — ör. St Paul Ultra Trail 2027 / https://..." style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')aiRaceByName()"/><button class="btn btn-or" id="ai-race-name-btn" onclick="aiRaceByName()">🔎 İsimden / linkten bul ve doldur</button></div>
-            <div class="ai-loading" id="ai-race-name-status" style="display:none"><div class="spinner"></div><span>Web'de aranıyor, kaynaklar karşılaştırılıyor...</span></div>
-            <div id="ai-race-name-note"></div>
+            <div style="font-weight:800;font-size:13px;margin-bottom:6px">📋 Link / sayfa metninden doldur (önerilen — en güvenilir yöntem)</div>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 8px">Yarış linkini <b>ve/veya</b> yarış sayfasının metnini yapıştır; AI formu doldursun (tarih, mesafeler, program, ücret, kayıt linki, zorunlu ekipman...). Sen sadece kontrol edip kaydet.</p>
+            <div style="display:flex;gap:8px;margin-bottom:8px">
+              <input type="text" id="ar-race-url" placeholder="https://apphurra.com/etkinlik/... (opsiyonel — site izin veriyorsa)" style="flex:1;font-size:12px"/>
+            </div>
+            <div class="form-grp">
+              <label>Yarış Sayfası Metni (sayfadan kopyalayıp yapıştır — gerekli)</label>
+              <textarea id="ar-race-text" rows="4" placeholder="Yarış sayfasındaki tüm metni buraya yapıştır. Tarih, konum, mesafe, kayıt bilgileri, iletişim vb. içeren metni kopyala..."></textarea>
+            </div>
+            <button class="btn btn-or" id="ai-race-doldur-btn" onclick="aiRaceAssist()" style="white-space:nowrap">🤖 AI ile Doldur</button>
+            <div class="ai-loading" id="ai-race-status" style="display:none"><div class="spinner"></div><span>AI yarış bilgilerini çözümlüyor...</span></div>
           </div>
-          <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Ya da yarış linkini <b>ve/veya</b> yarış sayfasının metnini yapıştır → AI formu otomatik doldursun.</p>
-          <div style="display:flex;gap:8px;margin-bottom:8px">
-            <input type="text" id="ar-race-url" placeholder="https://apphurra.com/etkinlik/... (opsiyonel — site izin veriyorsa)" style="flex:1;font-size:12px"/>
-          </div>
-          <div class="form-grp">
-            <label>Yarış Sayfası Metni (sayfadan kopyalayıp yapıştır — gerekli)</label>
-            <textarea id="ar-race-text" rows="4" placeholder="Yarış sayfasındaki tüm metni buraya yapıştır. Tarih, konum, mesafe, kayıt bilgileri, iletişim vb. içeren metni kopyala..."></textarea>
-          </div>
-          <button class="btn btn-or" id="ai-race-doldur-btn" onclick="aiRaceAssist()" style="white-space:nowrap">🤖 AI ile Doldur</button>
-          <div class="ai-loading" id="ai-race-status" style="display:none"><div class="spinner"></div><span>AI yarış bilgilerini çözümlüyor...</span></div>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Elinde link/metin yoksa, yarışın adını yazıp web'de aratabilirsin (arama bazen sonuç bulamayabilir — link/metin yöntemi daha güvenilir).</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="ar-ai-name" placeholder="Yarış adı — ör. St Paul Ultra Trail 2027" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')aiRaceByName()"/><button class="btn" id="ai-race-name-btn" onclick="aiRaceByName()" style="white-space:nowrap">🔎 Adından ara ve doldur</button></div>
+          <div class="ai-loading" id="ai-race-name-status" style="display:none"><div class="spinner"></div><span>Web'de aranıyor, kaynaklar karşılaştırılıyor...</span></div>
+          <div id="ai-race-name-note"></div>
         </div>
 
         ${imgUploadHtml('ar-img-input','Yarış Görseli','800×500px')+`<img id="ar-img-preview-thumb" src="" alt="" style="display:none;max-height:80px;border-radius:8px;margin:6px 0" />`}

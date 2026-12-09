@@ -4188,7 +4188,10 @@ window.saveBlogFromAdmin=async()=>{
   const _blogTitleForSlug=document.getElementById('ab-title')?.value||'';
   const imgInput=document.getElementById('ab-img-input');
   let coverUrl=document.getElementById('ab-img-url')?.value||'';
-  if(!coverUrl&&imgInput?.files[0])coverUrl=await handleImgUpload(imgInput,'blog')||'';
+  if(!coverUrl&&imgInput?.files[0]){
+    coverUrl=await handleImgUpload(imgInput,'blog');
+    if(!coverUrl){toast('Kapak görseli yüklenemedi — yazı kaydedilmedi, tekrar dene','err');return;}
+  }
   const title=document.getElementById('ab-title').value.trim();
   if(!title){toast('Başlık gerekli','err');return;}
   const kategori=document.getElementById('ab-kategori')?.value||'Haber';

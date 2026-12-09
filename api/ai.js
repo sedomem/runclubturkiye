@@ -144,7 +144,7 @@ async function runModel(key, model, { prompt, urlCtx, maxTokens }) {
     if (t.length) body.tools = t;
     const r = await fetchT(`${G}/models/${model}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
-    }, 25000);
+    }, 15000);
     const d = await r.json().catch(() => ({}));
     if (r.ok && !d.error) {
       const c = d.candidates && d.candidates[0];
@@ -171,7 +171,7 @@ const isGone = (e) => e.status === 404 || /no longer available|not found/i.test(
 // `deadline` (Date.now() + ms): Vercel fonksiyonunun süresi dolup 504 (boş, JSON'suz) dönmeden
 // biz kendi anlaşılır hatamızı döndürelim diye tüm denemeler bu sınırın içinde kalır.
 async function generate(key, opts, deadline) {
-  const DELAYS = [0, 2000, 4000, 6000];
+  const DELAYS = [0, 1500, 3000, 5000];
   let errs = [];
   for (let round = 0; round < DELAYS.length; round++) {
     if (Date.now() >= deadline) break;
@@ -183,7 +183,7 @@ async function generate(key, opts, deadline) {
     models = models.filter((m) => !goneModels.has(m));
     if (lastGood) models = [lastGood, ...models.filter((m) => m !== lastGood)];
     if (!models.length) throw err('Bu API key ile kullanılabilir Gemini Flash modeli bulunamadı', 502);
-    for (const m of models.slice(0, 5)) {
+    for (const m of models.slice(0, 6)) {
       if (Date.now() >= deadline) break;
       tried++;
       try { const r = await runModel(key, m, opts); lastGood = m; return r; }
@@ -195,11 +195,12 @@ async function generate(key, opts, deadline) {
         errs.push(m + ': ' + String(e.message).replace(/\s+/g, ' ').slice(0, 90));
       }
     }
-    if (quota && quota === tried) throw err('Gemini ücretsiz kotası doldu — birkaç dakika sonra tekrar dene', 429, 'QUOTA');
+    if (quota && quota === tried) throw err('Gemini ücretsiz kotası doldu — birkaç dakika sonra tekrar dene → ' + errs.join(' | '), 429, 'QUOTA');
     if (!busy && !quota) break;            // yoğunluk/kota değil (ör. model kapalı): beklemek çözmez
   }
+  // Gerçek Google hata metnini sakla, göster — "aşırı yoğun" genellemesi gerçek sebebi (kota/izin/vb.) gizleyebilir.
   if (errs.some((x) => /high demand|overloaded|unavailable/i.test(x))) {
-    throw err('Google Gemini şu an aşırı yoğun (geçici). 1-2 dakika sonra tekrar dene.', 503, 'BUSY');
+    throw err('Google Gemini şu an aşırı yoğun (geçici) → ' + errs.join(' | '), 503, 'BUSY');
   }
   if (!errs.length) throw err('Gemini zaman aşımına uğradı (yanıt çok uzun sürdü) — tekrar dene', 504, 'TIMEOUT');
   throw err('Hiçbir Gemini modeli yanıt vermedi → ' + errs.join(' | '), 502);
@@ -221,7 +222,7 @@ module.exports = async (req, res) => {
     let prompt = b.prompt, urlCtx = !!b.urlCtx, sources = [];
     // Toplam bütçe: Vercel fonksiyon süresi dolup (platformun kendi, JSON'suz) 504'ünü dönmeden
     // biz anlaşılır bir hatayla (veya sonuçla) yanıt verelim — plan ne olursa olsun güvenli pay bırakır.
-    const deadline = Date.now() + 50000;
+    const deadline = Date.now() + 100000; // vercel.json → api/ai.js maxDuration:120, pay bırak
     if (b.search) { // arama sunucuda yapılır, bulunan sayfalar Gemini'ye okutulur
       const q = String(b.query || '').trim().slice(0, 200);
       if (q.length < 3) return res.status(400).json({ error: 'arama sorgusu gerekli' });

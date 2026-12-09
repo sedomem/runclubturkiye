@@ -27,6 +27,14 @@ async function readBody(req) {
 
 const err = (message, status, code) => Object.assign(new Error(message), { status, code });
 
+// Tek bir ağ isteğinin sonsuza kadar asılı kalmasını önler (Vercel fonksiyon süresi dolmadan biz hatayı döndürelim).
+async function fetchT(url, opts, ms) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, Object.assign({}, opts, { signal: ac.signal })); }
+  finally { clearTimeout(t); }
+}
+
 // ── Yetki: Firebase kimlik jetonu → süper admin / grup admin mi? ──
 // Jeton, Google'ın herkese açık sertifikalarıyla sunucuda doğrulanır (API anahtarı / referer kısıtına bağlı değil).
 const crypto = require('crypto');
@@ -34,7 +42,7 @@ const CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken
 let certCache = { t: 0, certs: {} };
 async function certs() {
   if (Date.now() - certCache.t < 60 * 60 * 1000 && Object.keys(certCache.certs).length) return certCache.certs;
-  const r = await fetch(CERTS_URL);
+  const r = await fetchT(CERTS_URL, {}, 10000);
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j) throw err('Google sertifikaları alınamadı', 502);
   certCache = { t: Date.now(), certs: j };
@@ -64,7 +72,7 @@ async function requireAdmin(req) {
   if ((authCache.get(idToken) || 0) > Date.now()) return;
   const u = await verifyIdToken(idToken);
   // Yetki kaynağı Firestore güvenlik kurallarıdır: kullanıcının KENDİ jetonuyla okuma denenir (sunucuda e-posta/rol sabiti yok)
-  const fsGet = (path) => fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer ' + idToken } });
+  const fsGet = (path) => fetchT(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer ' + idToken } }, 10000);
   const own = await fsGet('users/' + u.uid);
   const dj = await own.json().catch(() => ({}));
   let ok = own.ok && ADMIN_ROLES.includes(dj.fields && dj.fields.role && dj.fields.role.stringValue);
@@ -90,14 +98,15 @@ function cleanUrls(list, max) {
   return out;
 }
 const SEARCH_PAGES = (q) => ['https://html.duckduckgo.com/html/?q=' + q, 'https://lite.duckduckgo.com/lite/?q=' + q];
-async function searchWeb(key, query, max = 6) {
+async function searchWeb(key, query, max, deadline) {
   const q = encodeURIComponent(query);
   for (const page of SEARCH_PAGES(q)) {
+    if (Date.now() >= deadline) break;
     try {
       const r = await generate(key, {
         prompt: 'Şu arama sonucu sayfasını oku: ' + page + '\nİlk 8 organik sonucun GERÇEK hedef URL\'lerini (arama motorunun yönlendirme bağlantısı değil) her satıra bir tane yaz; başka hiçbir şey yazma. Sayfayı okuyamazsan hiçbir şey yazma, URL uydurma.',
         urlCtx: true, maxTokens: 1500,
-      });
+      }, deadline);
       const urls = cleanUrls(r.text.match(/https?:\/\/[^\s)>\]"'`*]+/g) || [], max);
       if (urls.length) return urls;
     } catch (e) { if (['BAD_KEY', 'QUOTA', 'BUSY'].includes(e.code)) throw e; }
@@ -111,7 +120,7 @@ let listCache = { t: 0, names: [] };
 
 async function listModels(key) {
   if (listCache.names.length && Date.now() - listCache.t < 60 * 60 * 1000) return listCache.names;
-  const r = await fetch(G + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+  const r = await fetchT(G + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }, 10000);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
     const m = (d.error && d.error.message) || 'HTTP ' + r.status;
@@ -133,9 +142,9 @@ async function runModel(key, model, { prompt, urlCtx, maxTokens }) {
   {
     const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens } };
     if (t.length) body.tools = t;
-    const r = await fetch(`${G}/models/${model}:generateContent`, {
+    const r = await fetchT(`${G}/models/${model}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
-    });
+    }, 25000);
     const d = await r.json().catch(() => ({}));
     if (r.ok && !d.error) {
       const c = d.candidates && d.candidates[0];
@@ -159,11 +168,15 @@ const goneModels = new Set(); // "artık yok" diyen modeller bu örnekte bir dah
 const isGone = (e) => e.status === 404 || /no longer available|not found/i.test(e.message || '');
 
 // Modelleri dener; Google "yoğunluk" (503) verirse bekleyip tekrar dener (geçici durum).
-async function generate(key, opts) {
-  const DELAYS = [0, 3000, 7000, 12000];
+// `deadline` (Date.now() + ms): Vercel fonksiyonunun süresi dolup 504 (boş, JSON'suz) dönmeden
+// biz kendi anlaşılır hatamızı döndürelim diye tüm denemeler bu sınırın içinde kalır.
+async function generate(key, opts, deadline) {
+  const DELAYS = [0, 2000, 4000, 6000];
   let errs = [];
   for (let round = 0; round < DELAYS.length; round++) {
-    if (DELAYS[round]) await sleep(DELAYS[round]);
+    if (Date.now() >= deadline) break;
+    if (DELAYS[round]) await sleep(Math.min(DELAYS[round], Math.max(0, deadline - Date.now())));
+    if (Date.now() >= deadline) break;
     errs = []; let quota = 0, busy = 0, tried = 0;
     let models;
     try { models = (await listModels(key)).slice(0, 6); } catch (e) { if (e.code === 'BAD_KEY') throw e; models = []; }
@@ -171,6 +184,7 @@ async function generate(key, opts) {
     if (lastGood) models = [lastGood, ...models.filter((m) => m !== lastGood)];
     if (!models.length) throw err('Bu API key ile kullanılabilir Gemini Flash modeli bulunamadı', 502);
     for (const m of models.slice(0, 5)) {
+      if (Date.now() >= deadline) break;
       tried++;
       try { const r = await runModel(key, m, opts); lastGood = m; return r; }
       catch (e) {
@@ -187,6 +201,7 @@ async function generate(key, opts) {
   if (errs.some((x) => /high demand|overloaded|unavailable/i.test(x))) {
     throw err('Google Gemini şu an aşırı yoğun (geçici). 1-2 dakika sonra tekrar dene.', 503, 'BUSY');
   }
+  if (!errs.length) throw err('Gemini zaman aşımına uğradı (yanıt çok uzun sürdü) — tekrar dene', 504, 'TIMEOUT');
   throw err('Hiçbir Gemini modeli yanıt vermedi → ' + errs.join(' | '), 502);
 }
 
@@ -204,15 +219,18 @@ module.exports = async (req, res) => {
     const b = await readBody(req);
     if (typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > 60000) return res.status(400).json({ error: 'prompt geçersiz' });
     let prompt = b.prompt, urlCtx = !!b.urlCtx, sources = [];
+    // Toplam bütçe: Vercel fonksiyon süresi dolup (platformun kendi, JSON'suz) 504'ünü dönmeden
+    // biz anlaşılır bir hatayla (veya sonuçla) yanıt verelim — plan ne olursa olsun güvenli pay bırakır.
+    const deadline = Date.now() + 50000;
     if (b.search) { // arama sunucuda yapılır, bulunan sayfalar Gemini'ye okutulur
       const q = String(b.query || '').trim().slice(0, 200);
       if (q.length < 3) return res.status(400).json({ error: 'arama sorgusu gerekli' });
-      sources = await searchWeb(key, q);
+      sources = await searchWeb(key, q, 6, deadline);
       if (!sources.length) throw err('Web araması sonuç vermedi — linki yapıştırıp tekrar dene', 502, 'NO_SEARCH');
       prompt += '\n\nİNCELENECEK KAYNAK SAYFALAR (bu sayfaları oku, bilgiyi buradan al; okuyamadığını kullanma):\n' + sources.join('\n');
       urlCtx = true;
     }
-    const out = await generate(key, { prompt, urlCtx, maxTokens: Math.min(Math.max(parseInt(b.maxTokens, 10) || 8192, 256), 16384) });
+    const out = await generate(key, { prompt, urlCtx, maxTokens: Math.min(Math.max(parseInt(b.maxTokens, 10) || 8192, 256), 16384) }, deadline);
     return res.status(200).json({ text: out.text, links: sources.length ? sources : out.links, model: out.model });
   } catch (e) {
     return res.status(e.status && e.status < 600 ? e.status : 502).json({ error: e.message, code: e.code || '' });

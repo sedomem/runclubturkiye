@@ -6457,7 +6457,9 @@ function renderRaceList(){
   }
   // Tarihi geçmiş yarışları listede yine göster (soluk) ama sıra sonuna at
   const active=all.filter(r=>!r.date||new Date(r.date)>=today);
+  active.sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999')));
   const expired=all.filter(r=>r.date&&new Date(r.date)<today);
+  expired.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
   rl.innerHTML=[...active,...expired].map(raceCard).join('')||'<p style="color:var(--muted)">Yarış bulunamadı.</p>';
 }
 function renderRacePreview(){const hr=document.getElementById('home-races');if(hr)hr.innerHTML=window.RACES.slice(0,4).map(raceCard).join('');}
@@ -6470,7 +6472,9 @@ window.filterRacesAll=function(){
   const today=new Date();today.setHours(0,0,0,0);
   const all=window.RACES||[];
   const active=all.filter(r=>!r.date||new Date(r.date)>=today);
+  active.sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999')));
   const expired=all.filter(r=>r.date&&new Date(r.date)<today);
+  expired.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
   const filter=r=>{
     if(q&&!(r.name||'').toLowerCase().includes(q)&&!(r.location||'').toLowerCase().includes(q))return false;
     if(city&&!(r.location||'').toLowerCase().includes(city.toLowerCase()))return false;

@@ -149,7 +149,7 @@ service cloud.firestore {
     // KVKK: üyelik kayıtları e-posta içerir; yalnızca sahibi ve yöneticiler okur.
     match /memberships/{id} {
       allow read: if isSuperOrGroup() || ownsDoc(resource.data);
-      allow create: if isSuperAdmin() || ownsDoc(request.resource.data);
+      allow create: if isSuperAdmin() || ownsDoc(request.resource.data) || isMyClub(request.resource.data.clubId);
       allow update: if isSuperOrGroup();
       allow delete: if isSuperOrGroup() || ownsDoc(resource.data);
     }

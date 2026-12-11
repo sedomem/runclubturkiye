@@ -6216,6 +6216,8 @@ window.renderClubsPage=async()=>{
         }
       });
     }catch(e2){console.warn('clubs query:',e2.message);}
+    // Üye sayısına göre sırala (en fazla üyeli üstte)
+    allClubs.sort((a,b)=>(b.members||0)-(a.members||0));
     // window.CLUBS güncelle
     window.CLUBS=allClubs;
     console.log('[renderClubsPage] toplam kulüp:',allClubs.length);

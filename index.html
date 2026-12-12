@@ -17037,7 +17037,7 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
         +'<input id="ar-v2-q" type="search" placeholder="Yarış veya şehir ara…" style="max-width:240px;padding:8px 12px" oninput="arV2Set(\'q\',this.value)">'
         +'<div style="display:flex;gap:6px;flex-wrap:wrap" id="ar-v2-f">'+[['all','Tümü'],['up','Yaklaşan'],['past','Geçmiş'],['feat','⭐ Rapor yazılacak']].map(function(x){return '<button class="btn btn-sm '+(x[0]==='all'?'btn-or':'btn-ghost')+'" data-f="'+x[0]+'" onclick="arV2Set(\'f\',\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>'
         +'<div style="padding:10px 14px;background:#FFF8EC;font-size:12.5px;color:var(--text2);border-bottom:1px solid var(--border)">⭐ işaretlediğin yarışlar sitede öne çıkanlarda gösterilir ve yarıştan <b>1 hafta sonra 360° değerlendirme raporu</b> hazırlanıp Admin › 🏁 Değerlendirmeler’e onayına gelir.</div>'
-        +'<div id="ar-v2-list" style="overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px"></div>';}
+        +'<div id="ar-v2-list" style="max-height:560px;overflow:auto"></div>';}
     var today=new Date();today.setHours(0,0,0,0);
     var L=(window.RACES||[]).slice().filter(function(r){
       var d=r.date?new Date(r.date):null,past=d&&d<today;
@@ -17052,31 +17052,11 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
     el.innerHTML=L.length?L.map(function(r){
       var d=r.date?new Date(r.date):null,past=d&&d<today;
       var due=r.date?new Date(new Date(r.date).getTime()+7*864e5).toLocaleDateString('tr-TR',{day:'numeric',month:'short'}):'';
-      var dist=r.distances||r.distance||'';if(Array.isArray(dist))dist=dist.join(', ');
-      var going=r.going||0;
-      var statusBadge=past?'<span style="background:#fee2e2;color:#dc2626;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px">Geçti</span>':'<span style="background:#dcfce7;color:#16a34a;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px">Yaklaşan</span>';
-      return '<div style="background:var(--card);border:1.5px solid '+(r.featured?'#f59e0b':'var(--border)')+';border-radius:14px;overflow:hidden;display:flex;flex-direction:column">'
-        +'<div style="height:120px;position:relative;overflow:hidden;background:var(--bg2)">'
-        +(r.imgUrl?'<img src="'+esc(r.imgUrl)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">':'<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#E8622A,#B5471D);font-size:32px;color:rgba(255,255,255,.3);font-weight:800">🏃</div>')
-        +'<div style="position:absolute;top:8px;left:8px;display:flex;gap:4px">'+statusBadge+(r.featured?'<span style="background:#fef3c7;color:#b45309;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px">⭐ Öne Çıkan</span>':'')+'</div>'
-        +'</div>'
-        +'<div style="padding:12px;flex:1;display:flex;flex-direction:column;gap:6px">'
-        +'<h4 style="margin:0;font-size:14px;font-weight:700;line-height:1.3">'+esc(r.name)+'</h4>'
-        +'<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--muted)">'
-        +'<span>📅 '+esc(window.fmtTRDate?fmtTRDate(r.date):r.date||'—')+'</span>'
-        +'<span>📍 '+esc(r.location||'—')+'</span>'
-        +(dist?'<span>🏁 '+esc(dist)+'</span>':'')
-        +(r.type?'<span>🏷 '+esc(r.type)+'</span>':'')
-        +(going?'<span>👥 '+going+' katılımcı</span>':'')
-        +'</div>'
-        +(r.featured&&due?'<div style="font-size:11px;color:#b45309;font-weight:600">📋 Rapor tarihi: '+esc(due)+'</div>':'')
-        +'</div>'
-        +'<div style="padding:8px 12px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:6px">'
-        +'<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px" title="Öne çıkar + 360° rapor"><input type="checkbox" '+(r.featured?'checked ':'')+'onchange="arV2Feat(\''+r.id+'\',this.checked)" style="margin:0;width:16px;height:16px;accent-color:#f59e0b">⭐</label>'
-        +'<div style="display:flex;gap:4px">'
-        +'<button class="btn btn-ghost btn-sm" data-rid="'+r.id+'" onclick="editRace(this.dataset.rid);setTimeout(function(){var f=document.getElementById(\'ar-save-btn\');if(f)f.closest(\'.card\').scrollIntoView({behavior:\'smooth\'});},150)">✏️</button>'
-        +'<button class="btn btn-red btn-sm" data-rid="'+r.id+'" onclick="deleteRace(this.dataset.rid)">🗑</button>'
-        +'</div></div></div>';
+      return '<div class="abl-row"'+(r.featured?' style="background:#fffaf0"':'')+'>'
+        +(r.imgUrl?'<img src="'+esc(r.imgUrl)+'" alt="" loading="lazy">':'<div class="ph"></div>')
+        +'<div class="ti"><b>'+esc(r.name)+(past?' <span style="color:#e55;font-size:11px;font-weight:600">[Geçti]</span>':'')+'</b><span>📅 '+esc(window.fmtTRDate?fmtTRDate(r.date):r.date||'—')+' · 📍 '+esc(r.location||'—')+(r.featured?' · <b style="color:#b45309">Rapor: '+esc(due)+'</b>':'')+'</span></div>'
+        +'<div class="abl-act"><label class="abl-star'+(r.featured?' on':'')+'" title="Öne çıkar + 360° rapor" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" '+(r.featured?'checked ':'')+'onchange="arV2Feat(\''+r.id+'\',this.checked)" style="margin:0;width:17px;height:17px;accent-color:#f59e0b">⭐</label>'
+        +'<button class="btn btn-ghost btn-sm" data-rid="'+r.id+'" onclick="editRace(this.dataset.rid);setTimeout(function(){var f=document.getElementById(\'ar-save-btn\');if(f)f.closest(\'.card\').scrollIntoView({behavior:\'smooth\'});},150)">✏️</button><button class="btn btn-red btn-sm" data-rid="'+r.id+'" onclick="deleteRace(this.dataset.rid)">🗑</button></div></div>';
     }).join(''):'<p style="padding:16px;color:var(--muted);font-size:13px">Sonuç yok.</p>';
   };
   window.arV2Set=function(k,v){st[k]=v;window.renderAdminRacesV2();};

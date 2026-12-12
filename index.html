@@ -17055,13 +17055,151 @@ html,body{overflow-x:clip!important;overflow-y:visible!important}
       return '<div class="abl-row"'+(r.featured?' style="background:#fffaf0"':'')+'>'
         +(r.imgUrl?'<img src="'+esc(r.imgUrl)+'" alt="" loading="lazy">':'<div class="ph"></div>')
         +'<div class="ti"><b>'+esc(r.name)+(past?' <span style="color:#e55;font-size:11px;font-weight:600">[Geçti]</span>':'')+'</b><span>📅 '+esc(window.fmtTRDate?fmtTRDate(r.date):r.date||'—')+' · 📍 '+esc(r.location||'—')+(r.featured?' · <b style="color:#b45309">Rapor: '+esc(due)+'</b>':'')+'</span></div>'
-        +'<div class="abl-act"><label class="abl-star'+(r.featured?' on':'')+'" title="Öne çıkar + 360° rapor" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" '+(r.featured?'checked ':'')+'onchange="arV2Feat(\''+r.id+'\',this.checked)" style="margin:0;width:17px;height:17px;accent-color:#f59e0b">⭐</label>'
+        +'<div class="abl-act"><button class="btn btn-or btn-sm" data-rid="'+r.id+'" onclick="openSocialCard(this.dataset.rid)" title="Sosyal medya kartı">📱</button><label class="abl-star'+(r.featured?' on':'')+'" title="Öne çıkar + 360° rapor" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" '+(r.featured?'checked ':'')+'onchange="arV2Feat(\''+r.id+'\',this.checked)" style="margin:0;width:17px;height:17px;accent-color:#f59e0b">⭐</label>'
         +'<button class="btn btn-ghost btn-sm" data-rid="'+r.id+'" onclick="editRace(this.dataset.rid);setTimeout(function(){var f=document.getElementById(\'ar-save-btn\');if(f)f.closest(\'.card\').scrollIntoView({behavior:\'smooth\'});},150)">✏️</button><button class="btn btn-red btn-sm" data-rid="'+r.id+'" onclick="deleteRace(this.dataset.rid)">🗑</button></div></div>';
     }).join(''):'<p style="padding:16px;color:var(--muted);font-size:13px">Sonuç yok.</p>';
   };
   window.arV2Set=function(k,v){st[k]=v;window.renderAdminRacesV2();};
   window.arV2Feat=async function(id,on){
     var fb=window._fb;try{await fb.updateDoc(fb.doc(fb.db,'races',id),{featured:!!on});var r=(window.RACES||[]).find(function(x){return x.id===id;});if(r)r.featured=!!on;toast(on?'⭐ Öne çıkarıldı · rapor planlandı':'Öne çıkan kaldırıldı','ok');window.renderAdminRacesV2();}catch(e){toast('Hata: '+(e.code||e.message),'err');}
+  };
+
+  /* ── Sosyal Medya Kart Oluşturucu ── */
+  window.openSocialCard=function(rid){
+    var r=(window.RACES||[]).find(function(x){return x.id===rid;});
+    if(!r){toast('Yarış bulunamadı','err');return;}
+    var old=document.getElementById('social-card-modal');if(old)old.remove();
+    var m=document.createElement('div');m.id='social-card-modal';
+    m.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';
+    m.onclick=function(e){if(e.target===m)m.remove();};
+    var dateStr=window.fmtTRDate?fmtTRDate(r.date):(r.date||'');
+    var dist=r.distances||r.distance||'';if(Array.isArray(dist))dist=dist.join(', ');
+    var distArr=dist?dist.split(/[,;]\s*/):[];
+    m.innerHTML='<div style="background:var(--card);border-radius:16px;max-width:800px;width:100%;max-height:90vh;overflow:auto;padding:24px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px"><h3 style="margin:0;font-size:17px">📱 Sosyal Medya Kartı — '+esc(r.name)+'</h3><button onclick="document.getElementById(\'social-card-modal\').remove()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted)">✕</button></div>'
+      +'<div style="display:flex;gap:24px;flex-wrap:wrap;justify-content:center" id="sc-previews"></div>'
+      +'<div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap">'
+      +'<button class="btn btn-or" onclick="downloadSocialCard(\''+rid+'\',\'story\')">📥 Story İndir (9:16)</button>'
+      +'<button class="btn btn-or" onclick="downloadSocialCard(\''+rid+'\',\'post\')">📥 Post İndir (3:4)</button>'
+      +'</div></div>';
+    document.body.appendChild(m);
+    renderSocialPreview(r,'story');
+    renderSocialPreview(r,'post');
+  };
+
+  function renderSocialPreview(r,type){
+    var W=type==='story'?1080:1080,H=type==='story'?1920:1440;
+    var scale=type==='story'?0.16:0.2;
+    var c=document.createElement('canvas');c.width=W;c.height=H;c.id='sc-canvas-'+type;
+    c.style.cssText='width:'+Math.round(W*scale)+'px;height:'+Math.round(H*scale)+'px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.15)';
+    var wrap=document.createElement('div');wrap.style.textAlign='center';
+    var label=document.createElement('div');label.style.cssText='font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600';
+    label.textContent=type==='story'?'9:16 Story':'3:4 Post';
+    wrap.appendChild(label);wrap.appendChild(c);
+    document.getElementById('sc-previews').appendChild(wrap);
+    drawSocialCard(c,r,type);
+  }
+
+  function drawSocialCard(canvas,r,type){
+    var W=canvas.width,H=canvas.height,ctx=canvas.getContext('2d');
+    var dateStr=window.fmtTRDate?fmtTRDate(r.date):(r.date||'');
+    var dist=r.distances||r.distance||'';if(Array.isArray(dist))dist=dist.join(', ');
+    var distArr=dist?dist.split(/[,;]\s*/):[];
+
+    function draw(bgImg){
+      /* Arka plan */
+      if(bgImg){ctx.drawImage(bgImg,0,0,W,H);ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);}
+      else{var grd=ctx.createLinearGradient(0,0,W,H);grd.addColorStop(0,'#3a2518');grd.addColorStop(.5,'#1a1209');grd.addColorStop(1,'#0d1a12');ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);}
+      /* Gradient overlay */
+      var ov=ctx.createLinearGradient(0,0,0,H);ov.addColorStop(0,'rgba(0,0,0,.1)');ov.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=ov;ctx.fillRect(0,0,W,H);
+
+      var s=W/1080;
+
+      /* Logo üst sol */
+      ctx.beginPath();ctx.arc(70*s,70*s,36*s,0,Math.PI*2);ctx.fillStyle='#E8622A';ctx.fill();
+      ctx.font='bold '+Math.round(20*s)+'px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('RC',70*s,77*s);
+      ctx.textAlign='left';ctx.font='bold '+Math.round(26*s)+'px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.fillText('Run',116*s,60*s);
+      ctx.fillStyle='#E8622A';ctx.fillText('Club',116*s+ctx.measureText('Run').width,60*s);
+      ctx.fillStyle='#fff';ctx.font='bold '+Math.round(22*s)+'px system-ui,sans-serif';ctx.fillText('Türkiye',116*s,86*s);
+
+      /* Badge üst sağ */
+      var badgeTxt='YARIŞ TAKVİMİ';ctx.font='bold '+Math.round(22*s)+'px system-ui,sans-serif';
+      var bw=ctx.measureText(badgeTxt).width+40*s;
+      var bx=W-bw-40*s,by=48*s;
+      ctx.beginPath();var br=18*s;ctx.roundRect(bx,by,bw,38*s,br);ctx.fillStyle='#E8622A';ctx.fill();
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(badgeTxt,bx+bw/2,by+27*s);ctx.textAlign='left';
+
+      /* URL bar alt */
+      var urlH=70*s;
+      ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,H-urlH,W,urlH);
+      ctx.font='600 '+Math.round(24*s)+'px system-ui,sans-serif';ctx.fillStyle='rgba(255,255,255,.7)';ctx.textAlign='center';
+      ctx.fillText('www.runclubturkiye.com',W/2,H-urlH/2+8*s);ctx.textAlign='left';
+
+      /* İçerik bloğu — URL barından yukarıda */
+      var contentBottom=H-urlH-50*s;
+      var cx=50*s;
+
+      /* CTA butonları */
+      var btnH=50*s,btnGap=14*s,btnW=(W-100*s-btnGap)/2,btnY=contentBottom-btnH;
+      /* Yarış Detayları */
+      ctx.beginPath();ctx.roundRect(cx,btnY,btnW,btnH,14*s);ctx.fillStyle='#E8622A';ctx.fill();
+      ctx.font='bold '+Math.round(22*s)+'px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';
+      ctx.fillText('YARIŞ DETAYLARI',cx+btnW/2,btnY+btnH/2+8*s);
+      /* Antrenman Planı */
+      var btn2x=cx+btnW+btnGap;
+      ctx.beginPath();ctx.roundRect(btn2x,btnY,btnW,btnH,14*s);ctx.fillStyle='rgba(255,255,255,.15)';ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.3)';ctx.lineWidth=2*s;ctx.beginPath();ctx.roundRect(btn2x,btnY,btnW,btnH,14*s);ctx.stroke();
+      ctx.fillStyle='#fff';ctx.fillText('ANTRENMAN PLANI',btn2x+btnW/2,btnY+btnH/2+8*s);
+      ctx.textAlign='left';
+
+      /* Mesafe pilleri */
+      if(distArr.length){
+        var pillY=btnY-50*s,pillX=cx,pillH=34*s;
+        ctx.font='bold '+Math.round(20*s)+'px system-ui,sans-serif';
+        distArr.forEach(function(d){
+          d=d.trim();if(!d)return;
+          var tw=ctx.measureText(d).width+28*s;
+          ctx.beginPath();ctx.roundRect(pillX,pillY,tw,pillH,12*s);ctx.fillStyle='rgba(255,255,255,.2)';ctx.fill();
+          ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1.5*s;ctx.beginPath();ctx.roundRect(pillX,pillY,tw,pillH,12*s);ctx.stroke();
+          ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(d,pillX+tw/2,pillY+pillH/2+7*s);ctx.textAlign='left';
+          pillX+=tw+10*s;
+        });
+      }
+
+      /* Tarih ve konum */
+      var metaY=distArr.length?(btnY-100*s):(btnY-50*s);
+      ctx.font=Math.round(26*s)+'px system-ui,sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';
+      ctx.fillText('📍 '+(r.location||'—'),cx,metaY);
+      ctx.fillText('📅 '+dateStr,cx,metaY-38*s);
+
+      /* Yarış adı */
+      ctx.font='800 '+Math.round(52*s)+'px system-ui,sans-serif';ctx.fillStyle='#fff';
+      ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=8*s;
+      var nameY=metaY-80*s;
+      /* Uzun isim wrap */
+      var words=(r.name||'').split(' '),lines=[],line='';
+      words.forEach(function(w){var test=line?line+' '+w:w;if(ctx.measureText(test).width>W-100*s){lines.push(line);line=w;}else{line=test;}});
+      if(line)lines.push(line);
+      lines.forEach(function(l,i){ctx.fillText(l,cx,nameY-(lines.length-1-i)*60*s);});
+      ctx.shadowBlur=0;
+    }
+
+    if(r.imgUrl){
+      var img=new Image();img.crossOrigin='anonymous';
+      img.onload=function(){draw(img);};
+      img.onerror=function(){draw(null);};
+      img.src=r.imgUrl;
+    }else{draw(null);}
+  }
+
+  window.downloadSocialCard=function(rid,type){
+    var c=document.getElementById('sc-canvas-'+type);
+    if(!c){toast('Önce kartı oluşturun','err');return;}
+    var r=(window.RACES||[]).find(function(x){return x.id===rid;});
+    var name=(r?r.name:'yaris').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ ]/g,'').replace(/ +/g,'_');
+    var a=document.createElement('a');a.download=name+'_'+type+'.png';
+    a.href=c.toDataURL('image/png');a.click();
+    toast('📱 '+type.charAt(0).toUpperCase()+type.slice(1)+' kartı indirildi','ok');
   };
 })();
 

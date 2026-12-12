@@ -19119,57 +19119,65 @@ window.helpReply=async function(id){
     if(o.img===undefined)o.img=await window.rcLoadImg(r.imgUrl);
     var story=o.fmt!=='post',W=1080,H=story?1920:1440;cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
     var X=72,CW=W-2*X,im=o.img,panel=o.theme==='panel'&&!!im,muted='rgba(255,255,255,.78)';
+    var DAYS=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
     // tarih ayrıştır
     var dm=String(r.date||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
-    var dateStr=dm?(+dm[3])+' '+AYL[+dm[2]-1]+' '+dm[1]:'';
-    var dateUP=dateStr.toLocaleUpperCase('tr-TR');
+    var dateStr='',dayName='';
+    if(dm){dateStr=(+dm[3])+' '+AYL[+dm[2]-1]+' '+dm[1];var dd=new Date(+dm[1],+dm[2]-1,+dm[3]);dayName=DAYS[dd.getDay()]||'';}
     // mesafeler
     var dist=String(r.distance||'').trim();var distList=dist?dist.split(/\s*,\s*/).filter(Boolean):[];
-    // 1) yerleşim (alttan yukarı)
-    var mb=story?112:84,bh=story?104:92,ctaY=H-mb-bh,yb=ctaY-(story?50:42);
-    // mesafe pilleri
-    var pillY=0;
-    if(distList.length){pillY=yb;yb-=(story?70:60);}
-    // konum
     var locTxt=String(r.location||'').trim();
-    if(locTxt){yb-=(story?50:42);}
-    // tarih
-    if(dateStr)yb-=(story?50:42);
-    // başlık
-    var ft=fitLines(ctx,K,String(r.name||'Yarış').trim(),CW,story?100:84,story?50:44,story?4:3,'900','Archivo, sans-serif');
-    var lh2=ft.fs*1.05,th=ft.lines.length*lh2,tY=yb-th;yb-=th+34;var kY=yb;
-    // 2) arka plan
+    // ── arka plan ──
     if(!im)night(ctx,W,H,story?H*0.14:H*0.16);
     else if(panel){
-      ctx.fillStyle='#0E0F13';ctx.fillRect(0,0,W,H);var cut=story?120:90,ph=Math.max(380,Math.min(story?1000:760,kY-62-cut-34));
-      ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,ph);ctx.lineTo(0,ph+cut);ctx.closePath();ctx.clip();cover(ctx,im,0,0,W,ph+cut);
-      var g=ctx.createLinearGradient(0,0,0,ph+cut);g.addColorStop(0,'rgba(0,0,0,.62)');g.addColorStop(.32,'rgba(0,0,0,0)');g.addColorStop(.8,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(14,15,19,.5)');ctx.fillStyle=g;ctx.fillRect(0,0,W,ph+cut);ctx.restore();
-      ctx.beginPath();ctx.moveTo(0,ph+cut);ctx.lineTo(W,ph);ctx.lineTo(W,ph+18);ctx.lineTo(0,ph+cut+18);ctx.closePath();ctx.fillStyle=OR;ctx.fill();
+      ctx.fillStyle='#0E0F13';ctx.fillRect(0,0,W,H);var cut=story?120:90,imgH=story?Math.round(H*0.42):Math.round(H*0.38);
+      ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,imgH);ctx.lineTo(0,imgH+cut);ctx.closePath();ctx.clip();cover(ctx,im,0,0,W,imgH+cut);
+      var g=ctx.createLinearGradient(0,0,0,imgH+cut);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(.4,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(14,15,19,.6)');ctx.fillStyle=g;ctx.fillRect(0,0,W,imgH+cut);ctx.restore();
+      ctx.beginPath();ctx.moveTo(0,imgH+cut);ctx.lineTo(W,imgH);ctx.lineTo(W,imgH+18);ctx.lineTo(0,imgH+cut+18);ctx.closePath();ctx.fillStyle=OR;ctx.fill();
     }else{
-      cover(ctx,im,0,0,W,H);var g1=ctx.createLinearGradient(0,0,0,H*0.3);g1.addColorStop(0,'rgba(0,0,0,.66)');g1.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g1;ctx.fillRect(0,0,W,H*0.3);
-      var g2=ctx.createLinearGradient(0,H*0.3,0,H);g2.addColorStop(0,'rgba(8,8,10,0)');g2.addColorStop(.42,'rgba(8,8,10,.62)');g2.addColorStop(1,'rgba(8,8,10,.97)');ctx.fillStyle=g2;ctx.fillRect(0,H*0.3,W,H*0.7);}
-    // 3) üst satır
+      cover(ctx,im,0,0,W,H);var g1=ctx.createLinearGradient(0,0,0,H*0.25);g1.addColorStop(0,'rgba(0,0,0,.6)');g1.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g1;ctx.fillRect(0,0,W,H*0.25);
+      var g2=ctx.createLinearGradient(0,H*0.2,0,H);g2.addColorStop(0,'rgba(8,8,10,0)');g2.addColorStop(.35,'rgba(8,8,10,.55)');g2.addColorStop(1,'rgba(8,8,10,.97)');ctx.fillStyle=g2;ctx.fillRect(0,H*0.2,W,H*0.8);}
+    // ── üst satır: logo + pill ──
     var ty=story?92:64;
     if(lg){var lw=story?290:236,lhh=lw*lg.height/lg.width;ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=18;ctx.drawImage(lg,X,ty,lw,lhh);ctx.restore();}
-    pill(ctx,K,W-X,ty+(story?4:0),'YARIŞ',OR,'#fff',story?26:24,story?64:58,true);
-    // 4) alt blok — CTA
-    cta(ctx,K,X,ctaY,story?420:380,bh,'YARIŞ DETAYLARI',OR,'#fff',story?38:34);
-    ctx.font='700 '+(story?28:26)+'px Inter, sans-serif';ctx.fillStyle=muted;ctx.textAlign='right';ctx.fillText('runclubturkiye.com/yaris-takvimi',W-X,ctaY+bh/2+9);ctx.textAlign='left';
-    // mesafe pilleri
-    if(distList.length&&pillY){
-      var px=X,pfs=story?28:26,ph2=story?54:48;
-      distList.forEach(function(d){var w2=pill(ctx,K,px,pillY-ph2,d.trim(),OR,'#fff',pfs,ph2,false);px+=w2+16;});
+    pill(ctx,K,W-X,ty+(story?4:0),'YARIŞ TAKVİMİ',OR,'#fff',story?24:22,story?60:54,true);
+    // ── alttan yukarı yerleşim ──
+    // 1) URL (en alt)
+    var urlY=H-(story?76:60);
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(X,urlY-58,CW,2);
+    ctx.font='700 '+(story?30:26)+'px Inter, sans-serif';ctx.fillStyle='rgba(255,255,255,.55)';ctx.textAlign='center';ctx.fillText('www.runclubturkiye.com',W/2,urlY);ctx.textAlign='left';
+    // 2) Butonlar: "YARIŞ DETAYLARI" (turuncu) + "ANTRENMAN PLANI" (outline)
+    var btnH=story?90:78,btnGap=story?20:16,btnY=urlY-(story?130:110);
+    var btnW1=story?440:400,btnW2=story?460:420;
+    var totalW=btnW1+btnGap+btnW2,btnX=(W-totalW)/2;
+    // turuncu buton
+    K.rrect(ctx,btnX,btnY,btnW1,btnH,btnH/2);ctx.fillStyle=OR;ctx.fill();
+    ctx.font='900 '+(story?32:28)+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('YARIŞ DETAYLARI',btnX+btnW1/2,btnY+btnH/2+(story?11:10));ctx.textAlign='left';
+    // outline buton
+    var bx2=btnX+btnW1+btnGap;
+    K.rrect(ctx,bx2,btnY,btnW2,btnH,btnH/2);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=3;ctx.stroke();
+    ctx.font='900 '+(story?32:28)+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('ANTRENMAN PLANI',bx2+btnW2/2,btnY+btnH/2+(story?11:10));ctx.textAlign='left';
+    // 3) Mesafe pilleri
+    var secY=btnY-(story?80:68);
+    if(distList.length){
+      var pfs=story?28:26,ph2=story?52:46;
+      var totalPW=0;distList.forEach(function(d){ctx.font='800 '+pfs+'px Inter, sans-serif';K.sp(ctx,'4px');totalPW+=ctx.measureText(d.trim()).width+52+16;K.sp(ctx,'0px');});totalPW-=16;
+      var px=(W-totalPW)/2;
+      distList.forEach(function(d){var w2=pill(ctx,K,px,secY,d.trim(),OR,'#fff',pfs,ph2,false);px+=w2+16;});
+      secY-=(story?22:18);
     }
-    // konum + tarih
-    var iy=ctaY-(story?50:42);
-    if(distList.length)iy-=(story?70:60);
-    if(locTxt){ctx.font='700 '+(story?36:32)+'px Inter, sans-serif';ctx.fillStyle='#fff';ctx.fillText('📍 '+locTxt,X,iy);iy-=(story?50:42);}
-    if(dateStr){ctx.font='700 '+(story?36:32)+'px Inter, sans-serif';ctx.fillStyle='#fff';ctx.fillText('📅 '+dateStr,X,iy);iy-=(story?50:42);}
-    // başlık
+    // 4) Konum
+    if(locTxt){secY-=(story?42:36);ctx.font='700 '+(story?34:30)+'px Inter, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('📍 '+locTxt,W/2,secY);ctx.textAlign='left';secY-=(story?10:8);}
+    // 5) Tarih + gün
+    if(dateStr){secY-=(story?42:36);ctx.font='700 '+(story?34:30)+'px Inter, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('📅 '+dateStr+(dayName?', '+dayName:''),W/2,secY);ctx.textAlign='left';secY-=(story?10:8);}
+    // 6) Yarış adı (büyük, bold)
+    var nameTop=secY-(story?50:40);
+    var ft=fitLines(ctx,K,String(r.name||'Yarış').trim(),CW,story?110:90,story?54:48,story?3:2,'900','Archivo, sans-serif');
+    var lh2=ft.fs*1.08,thh=ft.lines.length*lh2;
     ctx.fillStyle='#fff';ctx.font='900 '+ft.fs+'px Archivo, sans-serif';
-    ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=14;ft.lines.forEach(function(l,i){ctx.fillText(l,X-2,tY+lh2*i+ft.fs*0.86);});ctx.restore();
-    // kicker
-    ctx.fillStyle=OR;ctx.fillRect(X,kY-18,56,8);ctx.font='800 27px Inter, sans-serif';K.sp(ctx,'6px');ctx.fillStyle=OR;ctx.fillText('YARIŞ TAKVİMİ',X+82,kY-4);K.sp(ctx,'0px');
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=16;ctx.textAlign='center';
+    ft.lines.forEach(function(l,i){ctx.fillText(l,W/2,nameTop-thh+lh2*i+ft.fs*0.86);});
+    ctx.restore();ctx.textAlign='left';
   };
 })();
 

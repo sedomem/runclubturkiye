@@ -1517,7 +1517,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:768px){.benefit-card{flex:0 0 160px}}
 
 /* ═══ STRAVA-STİL KULÜP SAYFASI ═══ */
-.club-hero{width:100%;height:240px;background:linear-gradient(135deg,#E8622A,#ff6b35);position:relative;overflow:hidden;border-radius:0 0 20px 20px}
+.club-hero{width:100%;aspect-ratio:1200/400;background:linear-gradient(135deg,#E8622A,#ff6b35);position:relative;overflow:hidden;border-radius:0 0 20px 20px}
 .club-hero img{width:100%;height:100%;object-fit:cover}
 .club-hero-overlay{position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.7))}
 .club-info-bar{position:absolute;bottom:0;left:0;right:0;padding:18px 20px;display:flex;align-items:flex-end;gap:14px}
@@ -1552,7 +1552,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .member-tile img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0}
 .member-tile span{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:768px){
-  .club-hero{height:200px;border-radius:0 0 16px 16px}
+  .club-hero{aspect-ratio:1200/400;border-radius:0 0 16px 16px}
   .club-info-bar{padding:14px 16px}
   .club-logo-wrap{width:52px;height:52px;border-radius:12px}
   .club-hero-text h2{font-size:17px}
@@ -6200,7 +6200,7 @@ window.renderClubsPage=async()=>{
         const u=d.data();
         if(u.clubName){
           seen.add(d.id);
-          allClubs.push({id:d.id,name:u.clubName,city:u.city||'',desc:u.clubDesc||'',imgUrl:u.clubImg||'',open:u.clubOpen!==false,members:u.clubMemberCount||0,adminUid:d.id,insta:u.clubInsta||'',strava:u.clubStrava||'',parkur:u.clubParkur||'',mapUrl:u.clubMapUrl||''});
+          allClubs.push({id:d.id,name:u.clubName,city:u.city||'',desc:u.clubDesc||'',imgUrl:u.clubImg||'',open:u.clubOpen!==false,members:u.clubMemberCount||0,adminUid:d.id,insta:u.clubInsta||'',strava:u.clubStrava||'',parkur:u.clubParkur||'',mapUrl:u.clubMapUrl||'',slug:u.clubSlug||''});
         }
       });
     }catch(e1){console.warn('users query:',e1.message);}
@@ -6211,7 +6211,7 @@ window.renderClubsPage=async()=>{
         if(!seen.has(d.id)){
           const c=d.data();
           if(c.name||c.clubName){
-            allClubs.push({id:d.id,name:c.name||c.clubName||'',city:c.city||'',desc:c.desc||c.clubDesc||'',imgUrl:c.imgUrl||c.clubImg||'',open:c.open!==false,members:c.members||0,adminUid:c.adminUid||''});
+            allClubs.push({id:d.id,name:c.name||c.clubName||'',city:c.city||'',desc:c.desc||c.clubDesc||'',imgUrl:c.imgUrl||c.clubImg||'',open:c.open!==false,members:c.members||0,adminUid:c.adminUid||'',slug:c.slug||''});
           }
         }
       });
@@ -6267,14 +6267,25 @@ window.openClub=async(id)=>{
         desc:d.desc||d.clubDesc||c.desc||'',imgUrl:d.imgUrl||d.clubImg||c.imgUrl||'',
         bannerUrl:d.bannerUrl||'',logoUrl:d.logoUrl||'',
         category:d.category||'',timezone:d.timezone||'Europe/Istanbul',
-        socialLinks:d.socialLinks||{},
+        socialLinks:d.socialLinks||{},slug:d.slug||'',
         open:d.open!==false,insta:d.insta||d.clubInsta||c.insta||'',
         strava:d.strava||d.clubStrava||c.strava||'',
         parkur:d.clubParkur||d.parkur||c.parkur||'',
         mapUrl:d.clubMapUrl||d.mapUrl||c.mapUrl||''};
+      // Slug yoksa oluştur ve Firestore'a kaydet
+      if(!c.slug&&c.name&&typeof window.makeSlug==='function'){
+        c.slug=window.makeSlug(c.name);
+        try{await fb2.setDoc(fb2.doc(fb2.db,'clubs',id),{slug:c.slug},{merge:true});}catch(e){}
+      }
     } else {
       const uSnap=await fb2.getDoc(fb2.doc(fb2.db,'users',id));
-      if(uSnap.exists()){const u=uSnap.data();c={id,...c,name:u.clubName||c.name||'',city:u.city||c.city||'',desc:u.clubDesc||c.desc||'',imgUrl:u.clubImg||c.imgUrl||'',open:u.clubOpen!==false,insta:u.clubInsta||c.insta||'',strava:u.clubStrava||c.strava||'',parkur:u.clubParkur||c.parkur||'',mapUrl:u.clubMapUrl||c.mapUrl||''};}
+      if(uSnap.exists()){const u=uSnap.data();c={id,...c,name:u.clubName||c.name||'',city:u.city||c.city||'',desc:u.clubDesc||c.desc||'',imgUrl:u.clubImg||c.imgUrl||'',open:u.clubOpen!==false,insta:u.clubInsta||c.insta||'',strava:u.clubStrava||c.strava||'',parkur:u.clubParkur||c.parkur||'',mapUrl:u.clubMapUrl||c.mapUrl||'',slug:u.clubSlug||''};
+        // Users koleksiyonundaki kulüp için slug yoksa oluştur
+        if(!c.slug&&c.name&&typeof window.makeSlug==='function'){
+          c.slug=window.makeSlug(c.name);
+          try{await fb2.setDoc(fb2.doc(fb2.db,'users',id),{clubSlug:c.slug},{merge:true});}catch(e){}
+        }
+      }
     }
   }catch(fetchErr){console.warn('[openClub]',fetchErr.message);}
   if(!c.name){toast('Kulüp bulunamadı','err');return;}
@@ -10365,8 +10376,11 @@ window.saveClubEdit=async()=>{
   let imgUrl=document.getElementById('edit-club-imgurl').value||'';
   if(!imgUrl&&imgInput?.files[0]&&window.handleImgUpload)imgUrl=await window.handleImgUpload(imgInput,'clubs')||'';
   const _clubName=document.getElementById('edit-club-name').value;
-  const _clubSlug=typeof window.makeSlug==='function'?window.makeSlug(_clubName)+'-'+Date.now().toString(36):''+Date.now().toString(36);
-  const data={name:_clubName,city:document.getElementById('edit-club-city').value,desc:document.getElementById('edit-club-desc').value,imgUrl,open:document.getElementById('edit-club-open').value==='true',slug:_clubSlug};
+  // Mevcut slug'ı koru, sadece yoksa yeni oluştur (timestamp ekleme)
+  const existingClub=id?CLUBS.find(x=>x.id===id):null;
+  const _clubSlug=(existingClub&&existingClub.slug)?existingClub.slug:(typeof window.makeSlug==='function'?window.makeSlug(_clubName):'');
+  const data={name:_clubName,city:document.getElementById('edit-club-city').value,desc:document.getElementById('edit-club-desc').value,imgUrl,open:document.getElementById('edit-club-open').value==='true'};
+  if(_clubSlug)data.slug=_clubSlug;
   try{
     if(id){
       // Firestore'da clubs koleksiyonuna yaz

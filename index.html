@@ -6211,7 +6211,7 @@ window.renderClubsPage=async()=>{
         if(!seen.has(d.id)){
           const c=d.data();
           if(c.name||c.clubName){
-            allClubs.push({id:d.id,name:c.name||c.clubName||'',city:c.city||'',desc:c.desc||c.clubDesc||'',imgUrl:c.imgUrl||c.clubImg||'',open:c.open!==false,members:c.members||0,adminUid:c.adminUid||'',slug:c.slug||''});
+            allClubs.push({id:d.id,name:c.name||c.clubName||'',city:c.city||'',desc:c.desc||c.clubDesc||'',imgUrl:c.imgUrl||c.clubImg||'',open:c.open!==false,members:c.members||0,adminUid:c.adminUid||'',slug:c.slug||'',logoUrl:c.logoUrl||'',bannerUrl:c.bannerUrl||''});
           }
         }
       });
@@ -19193,6 +19193,53 @@ window.helpReply=async function(id){
     ft.lines.forEach(function(l,i){ctx.fillText(l,W/2,nameTop-thh+lh2*i+ft.fs*0.86);});
     ctx.restore();ctx.textAlign='left';
   };
+
+  // ═══ KULÜP — ARAMIZA HOŞGELDİN ═══
+  window.rcClubCardDraw=async function(cv,c,o){
+    var K=window.rrKit;await K.fonts();var lg=await K.logo();
+    if(o.img===undefined)o.img=await window.rcLoadImg(c.bannerUrl||c.imgUrl);
+    if(o.logo===undefined)o.logo=await window.rcLoadImg(c.logoUrl);
+    var story=o.fmt!=='post',W=1080,H=story?1920:1440;cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
+    var X=72,CW=W-2*X,im=o.img,th=o.theme,photo=th==='photo'&&!!im,panel=th==='panel'&&!!im,muted='rgba(255,255,255,.78)';
+    // arka plan
+    if(panel){
+      ctx.fillStyle='#0E0F13';ctx.fillRect(0,0,W,H);var cut=story?120:90,imgH=story?Math.round(H*0.40):Math.round(H*0.36);
+      ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,imgH);ctx.lineTo(0,imgH+cut);ctx.closePath();ctx.clip();cover(ctx,im,0,0,W,imgH+cut);
+      var g=ctx.createLinearGradient(0,0,0,imgH+cut);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(.4,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(14,15,19,.6)');ctx.fillStyle=g;ctx.fillRect(0,0,W,imgH+cut);ctx.restore();
+      ctx.beginPath();ctx.moveTo(0,imgH+cut);ctx.lineTo(W,imgH);ctx.lineTo(W,imgH+18);ctx.lineTo(0,imgH+cut+18);ctx.closePath();ctx.fillStyle=OR;ctx.fill();
+    }else if(photo){
+      cover(ctx,im,0,0,W,H);var g1=ctx.createLinearGradient(0,0,0,H*0.25);g1.addColorStop(0,'rgba(0,0,0,.6)');g1.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g1;ctx.fillRect(0,0,W,H*0.25);
+      var g2=ctx.createLinearGradient(0,H*0.2,0,H);g2.addColorStop(0,'rgba(8,8,10,0)');g2.addColorStop(.4,'rgba(8,8,10,.62)');g2.addColorStop(1,'rgba(8,8,10,.97)');ctx.fillStyle=g2;ctx.fillRect(0,H*0.2,W,H*0.8);
+    }else night(ctx,W,H,story?H*0.2:H*0.2);
+    // üst satır
+    var ty=story?92:64;
+    if(lg){var lw=story?290:236,lhh=lw*lg.height/lg.width;ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=18;ctx.drawImage(lg,X,ty,lw,lhh);ctx.restore();}
+    pill(ctx,K,W-X,ty+(story?4:0),'KOŞU KULÜBÜ',OR,'#fff',story?24:22,story?60:54,true);
+    // alttan yukarı
+    var urlY=H-(story?76:60);
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(X,urlY-58,CW,2);
+    ctx.font='700 '+(story?30:26)+'px Inter, sans-serif';ctx.fillStyle='rgba(255,255,255,.55)';ctx.textAlign='center';ctx.fillText('www.runclubturkiye.com',W/2,urlY);ctx.textAlign='left';
+    var bh=story?104:90,ctaY=urlY-58-(story?34:28)-bh;
+    cta(ctx,K,X,ctaY,CW,bh,'KULÜBÜ KEŞFET',OR,'#fff',story?44:38);
+    // slogan
+    var sf=K.fitFont(ctx,'KOŞ. BULUŞ. BÜYÜ.','900','Archivo, sans-serif',story?96:80,40,CW);
+    var sy=ctaY-(story?64:48);ctx.font='900 '+sf+'px Archivo, sans-serif';ctx.fillStyle='#fff';
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=14;ctx.fillText('KOŞ. BULUŞ. BÜYÜ.',X-2,sy);ctx.restore();
+    ctx.fillStyle=OR;ctx.fillRect(X,sy-sf-(story?34:26),120,8);
+    // kulüp kimliği
+    var cs=story?132:108,iy=sy-sf-(story?34:26)-(story?64:48)-cs,tx=X+cs+30,tw=W-X-tx;
+    ctx.beginPath();ctx.arc(X+cs/2,iy+cs/2,cs/2,0,Math.PI*2);ctx.closePath();
+    if(o.logo){ctx.save();ctx.fillStyle='#fff';ctx.fill();ctx.clip();var ls=Math.min((cs-18)/o.logo.width,(cs-18)/o.logo.height);ctx.drawImage(o.logo,X+(cs-o.logo.width*ls)/2,iy+(cs-o.logo.height*ls)/2,o.logo.width*ls,o.logo.height*ls);ctx.restore();}
+    else{ctx.fillStyle=OR;ctx.fill();ctx.font='900 '+Math.round(cs*0.46)+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(c.name||'K').trim().charAt(0).toLocaleUpperCase('tr-TR'),X+cs/2,iy+cs/2+3);ctx.textAlign='left';ctx.textBaseline='alphabetic';}
+    var nm=fitLines(ctx,K,String(c.name||'Kulüp').trim(),tw,story?64:52,story?36:32,2,'900','Archivo, sans-serif'),nlh=nm.fs*1.05,city=String(c.city||'').trim(),cf=story?32:28;
+    var bk=nm.lines.length*nlh+(city?cf*1.5:0),by=iy+(cs-bk)/2+nm.fs*0.86;
+    ctx.fillStyle='#fff';ctx.font='900 '+nm.fs+'px Archivo, sans-serif';nm.lines.forEach(function(l,i){ctx.fillText(l,tx,by+i*nlh);});
+    if(city){ctx.font='700 '+cf+'px Inter, sans-serif';ctx.fillStyle=muted;ctx.fillText('📍 '+city,tx,by+(nm.lines.length-1)*nlh+cf*1.45);}
+    // başlık
+    var hy=iy-(story?70:52),hf=K.fitFont(ctx,'HOŞ GELDİN','900','Archivo, sans-serif',story?170:130,60,CW);
+    ctx.font='900 '+hf+'px Archivo, sans-serif';ctx.fillStyle='#fff';ctx.save();ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=16;ctx.fillText('HOŞ GELDİN',X-4,hy);ctx.restore();
+    ctx.font='800 '+(story?30:26)+'px Inter, sans-serif';K.sp(ctx,'8px');ctx.fillStyle=OR;ctx.fillText('ARAMIZA',X,hy-hf-(story?18:14));K.sp(ctx,'0px');
+  };
 })();
 
 (function(){
@@ -19222,6 +19269,14 @@ window.helpReply=async function(id){
       text:'🎁 '+(f.baslik||'Üyelere özel fırsat')+'\n\nFırsatı yakala 👉 '+url,
       draw:function(cv,st){return window.rcDealCardDraw(cv,f,{fmt:st.fmt,theme:st.theme});},
       hint:'Kupon kodu üyelere özel olduğu için kartta gizli gösterilir.'});
+  };
+  window.rcOpenClubCard=function(id){
+    var c=(window.CLUBS||[]).find(function(x){return x.id===id;});if(!c){T('Kulüp bulunamadı','err');return;}
+    var url=SITE+'/kulup/'+encodeURIComponent(c.slug||c.id);
+    window.rcCardModal({title:'📲 Aramıza Hoşgeldin kartı',themes:[['photo','Fotoğraf'],['panel','Panel'],['night','Gece']],track:'club_card',file:'kulup-'+(c.slug||c.id),url:url,
+      text:'👋 '+c.name+' artık RunClubTürkiye\'de! Aramıza hoş geldin.\n\nKoş. Buluş. Büyü.\n\nKulübü keşfet 👉 '+url,
+      draw:function(cv,st){return window.rcClubCardDraw(cv,c,{fmt:st.fmt,theme:st.theme});},
+      hint:'Kart, kulüp banner ve logosuyla hazırlanır. Görsel yoksa Gece teması kullanılır; logo yoksa baş harf gösterilir.'});
   };
   function btn(fn,id,title){var b=document.createElement('button');b.className='btn btn-ghost btn-sm rcx-card';b.title=title;b.textContent='📲';b.onclick=function(e){e.stopPropagation();fn(id);};return b;}
   function decBlog(){
@@ -19255,7 +19310,16 @@ window.helpReply=async function(id){
       act.insertBefore(btn(window.rcOpenRaceCard,id,'Paylaşım kartı (Story / 3:4)'),act.firstChild);
     });
   }
-  function all(){wrap('renderAdminBlogLists',decBlog,'_rcxb');wrap('renderFirsatAdminV2',decDeal,'_rcxd');wrap('renderAdminRacesV2',decRace,'_rcxr');}
+  function decClub(){
+    if(!isSA())return;
+    document.querySelectorAll('#admin-main table tbody tr').forEach(function(row){
+      if(row.querySelector('.rcx-card'))return;
+      var ed=row.querySelector('button[onclick^="editClub"]');if(!ed)return;
+      var id=(ed.getAttribute('onclick').match(/'([^']+)'/)||[])[1];if(!id)return;
+      ed.parentNode.insertBefore(btn(window.rcOpenClubCard,id,'Aramıza Hoşgeldin kartı (Story / 3:4)'),ed);
+    });
+  }
+  function all(){wrap('renderAdminSection',decClub,'_rcxc');wrap('renderAdminBlogLists',decBlog,'_rcxb');wrap('renderFirsatAdminV2',decDeal,'_rcxd');wrap('renderAdminRacesV2',decRace,'_rcxr');}
   all();window.addEventListener('load',function(){setTimeout(all,150);setTimeout(all,1500);});
 })();
 </script>

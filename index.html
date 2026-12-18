@@ -19324,6 +19324,49 @@ window.helpReply=async function(id){
 })();
 </script>
 
+<script id="rc-race-join-js">
+/* Yarış detay sayfası: "Bu yarışa hazırlanırken birlikte koşmak ister misin?" topluluk bölümü */
+(function(){
+  var rd=document.getElementById('race-detail-content');if(!rd||!window.MutationObserver)return;
+  function e(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function nz(x){return String(x||'').toLocaleLowerCase('tr-TR').trim();}
+  function raceCity(r){var c=r.city||'';if(!c){var p=String(r.location||'').split(',').map(function(v){return v.trim();}).filter(Boolean);c=p.length?p[p.length-1]:'';}return c;}
+  function build(r){
+    var city=raceCity(r),nc=nz(city);
+    var clubs=nc?(window.CLUBS||[]).filter(function(c){var cc=nz(c.city);return cc&&(cc===nc||cc.indexOf(nc)>=0||nc.indexOf(cc)>=0);}):[];
+    clubs=clubs.slice().sort(function(a,b){return (b.members||0)-(a.members||0);}).slice(0,3);
+    var items=[
+      ['🏙️','Şehirdeki koşu kulüpleri',city?(city+' ve çevresindeki kulüplere göz at.'):'Şehrindeki kulüpleri keşfet.',"nav('clubs')"],
+      ['🏃','Yarışa hazırlık grup koşuları','Antrenmanları tek başına değil, grupla yap.',"nav('events')"],
+      ['⏱️','Benzer pace grubundaki koşucular','Hızına uygun kulüp ve koşu arkadaşları bul.',"nav('clubs')"],
+      ['📅','Etkinlik katılımı','Kulüplerin etkinliklerine katıl, yarışa birlikte hazırlan.',"nav('events')"],
+      ['📸','Yarış sonrası fotoğraf ve deneyim paylaşımı','Yarışın ardından deneyimini ve fotoğraflarını toplulukla paylaş.',"var d=document.getElementById('discussions-list-"+r.id+"');if(d)d.scrollIntoView({behavior:'smooth',block:'center'});"]
+    ];
+    var chips=clubs.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 2px">'+clubs.map(function(c){return '<button class="btn btn-ghost btn-sm" onclick="openClub(\''+e(c.id)+'\')">🏢 '+e(c.name)+'</button>';}).join('')+'</div>':'';
+    var cta=window.CU?'<button class="btn btn-or" onclick="nav(\'clubs\')">Kulüpleri keşfet →</button>':'<button class="btn btn-or" onclick="openAuth(\'register\')">Ücretsiz üye ol</button><button class="btn btn-ghost" onclick="nav(\'clubs\')">Kulüpleri keşfet</button>';
+    var d=document.createElement('div');d.className='sec rc-join';d.style.marginTop='28px';
+    d.innerHTML='<div class="card" style="padding:22px;border-color:rgba(232,98,42,.45)">'
+      +'<h2 style="font-size:20px;margin:0 0 6px;line-height:1.25">Bu yarışa hazırlanırken birlikte koşmak ister misin?</h2>'
+      +'<p style="font-size:13px;color:var(--muted);margin:0 0 16px">RunClubTürkiye\'de yarış tarihini öğrenmenin ötesine geç, topluluğa katıl.</p>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">'
+      +items.map(function(i){return '<div role="button" tabindex="0" onclick="'+i[3]+'" style="cursor:pointer;background:var(--bg2);border-radius:12px;padding:14px;display:flex;gap:12px;align-items:flex-start"><span style="font-size:22px;line-height:1">'+i[0]+'</span><span><b style="display:block;font-size:14px;margin-bottom:2px">'+e(i[1])+'</b><small style="color:var(--muted);font-size:12px;line-height:1.4">'+e(i[2])+'</small></span></div>';}).join('')
+      +'</div>'+chips
+      +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">'+cta+'</div></div>';
+    return d;
+  }
+  function inject(){
+    if(rd.querySelector('.rc-join'))return;
+    var rel=rd.querySelector('[id^="related-upcoming-"]');if(!rel)return;
+    var id=rel.id.replace('related-upcoming-','');
+    var r=(window.RACES||[]).find(function(x){return x.id===id;});if(!r)return;
+    var anchor=rel.closest('.sec')||rel.parentNode;if(!anchor||!anchor.parentNode)return;
+    anchor.parentNode.insertBefore(build(r),anchor);
+  }
+  new MutationObserver(function(){try{inject();}catch(x){console.warn('[race-join]',x);}}).observe(rd,{childList:true,subtree:true});
+  try{inject();}catch(_){}
+})();
+</script>
+
 <script id="rc-stats-single-source">
 // Kullanıcıya gösterilen sayılar TEK yerden hesaplanır; sayfadaki tüm [data-rc-stat] alanları buradan boyanır.
 window.__rcBoot=window.__rcBoot||Date.now();

@@ -3,7 +3,7 @@
   "private": true,
   "description": "Yalnızca test araçları. Site tek dosyalı SPA olarak Vercel'de çalışır.",
   "scripts": {
-    "test:syntax": "node tests/syntax.test.js",
+    "test:syntax": "node tests/syntax.test.js && node tests/render-split.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-rc \"node --test tests/firestore.rules.test.js\"",
     "test": "npm run test:syntax && npm run test:rules"
   },

@@ -4,6 +4,7 @@
 // Uygulama yüklendiğinde ön-render bloğu kaldırılır; kullanıcı aynı içeriği SPA'da görür.
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { slugify, cityOf, loc, BY_SLUG } = require('./_cities');
 
 const SITE = 'https://www.runclubturkiye.com';
@@ -18,6 +19,26 @@ async function baseHtml() {
   catch (e) { BASE = await (await fetch(SITE + '/index.html')).text(); }
   return BASE;
 }
+
+// ── Büyük satır içi <script>/<style> blokları ──
+// index.html ~1,4 MB ve bunun ~%90'ı her sayfada aynı olan JS/CSS. Ön-render yanıtında bu bloklar içerik özetiyle
+// adlandırılmış /rc-a/<özet>.js|css adreslerine taşınır; CDN bir kez alıp saklar (Fast Origin Transfer tasarrufu).
+// Kaynak tek dosya olarak index.html'de kalır; ana sayfa (statik) bundan etkilenmez.
+const ASSET_MIN = 8000;
+const GUARD = `<script>function rcAssetErr(){try{var k='rc_asset_retry';if(sessionStorage.getItem(k)){return;}sessionStorage.setItem(k,'1');location.reload();}catch(e){}}window.addEventListener('load',function(){try{sessionStorage.removeItem('rc_asset_retry');}catch(e){}});</script>`;
+let SHELL = null;
+function split(base) {
+  const assets = Object.create(null);
+  const html = base.replace(/<!--[\s\S]*?-->|<(script|style)\b([^>]*)>([\s\S]*?)<\/\1>/g, (all, tag, attrs, body) => {
+    if (!tag || body.length < ASSET_MIN || /\ssrc=|ld\+json/.test(attrs)) return all;
+    const ext = tag === 'script' ? 'js' : 'css';
+    const name = crypto.createHash('sha256').update(body).digest('hex').slice(0, 16) + '.' + ext;
+    assets[name] = body;
+    return tag === 'script' ? `<script${attrs} src="/rc-a/${name}" onerror="rcAssetErr()"></script>` : `<link rel="stylesheet"${attrs} href="/rc-a/${name}" onerror="rcAssetErr()">`;
+  });
+  return { html: html.replace(/<head>/, () => '<head>\n' + GUARD), assets };
+}
+async function shell() { return SHELL || (SHELL = split(await baseHtml())); }
 
 function val(v) {
   if (!v) return undefined;
@@ -257,7 +278,15 @@ async function meta(t, s) {
 module.exports = async (req, res) => {
   const q = req.query || {};
   const t = String(q.t || ''), s = decodeURIComponent(String(q.s || '')).replace(/\/+$/, '');
-  let html = await baseHtml();
+  if (t === 'asset') {
+    const body = (await shell()).assets[s];
+    if (!body) { res.statusCode = 404; res.setHeader('Cache-Control', 'no-store'); return res.end('not found'); }
+    res.setHeader('Content-Type', s.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+    res.statusCode = 200;
+    return res.end(body);
+  }
+  let html = (await shell()).html;
   try {
     const m = s ? await meta(t, s) : null;
     if (m) html = apply(html, m);
@@ -272,3 +301,4 @@ module.exports = async (req, res) => {
   if (!res.statusCode || res.statusCode === 200) res.statusCode = 200;
   res.end(html);
 };
+module.exports.split = split;

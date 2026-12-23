@@ -1,0 +1,18 @@
+{
+  // Cloudflare test kopyası. Vercel bu dosyayı kullanmaz.
+  "name": "runclubturkiye-test",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "node cloudflare/build.js" },
+  "cache": { "enabled": true },
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "cloudflare/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/sitemap*.xml", "/haber/*", "/yaris/*", "/kulup/*", "/kulupler/*", "/etkinlik/*",
+      "/yaris-takvimi", "/kulupler", "/haberler", "/etkinlikler", "/topluluk", "/tartismalar", "/firsatlar", "/hakkimizda",
+      "/iletisim", "/sss", "/kvkk", "/gizlilik", "/kullanim-kosullari", "/cerez-politikasi"]
+  }
+}

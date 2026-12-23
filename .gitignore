@@ -1,1 +1,6 @@
 tools/.fonts/
+cloudflare/dist/
+cloudflare/shell.json
+.wrangler/
+.dev.vars*
+node_modules/

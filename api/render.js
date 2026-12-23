@@ -39,6 +39,8 @@ function split(base) {
   return { html: html.replace(/<head>/, () => '<head>\n' + GUARD), assets };
 }
 async function shell() { return SHELL || (SHELL = split(await baseHtml())); }
+// Cloudflare: kabuk derleme sırasında hazırlanır (dosya sistemi yok), buradan verilir.
+function preset(base, html) { BASE = base; SHELL = { html, assets: {} }; }
 
 function val(v) {
   if (!v) return undefined;
@@ -302,3 +304,4 @@ module.exports = async (req, res) => {
   res.end(html);
 };
 module.exports.split = split;
+module.exports.preset = preset;

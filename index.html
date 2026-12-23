@@ -19342,6 +19342,18 @@ window.helpReply=async function(id){
       ['📅','Etkinlik katılımı','Kulüplerin etkinliklerine katıl, yarışa birlikte hazırlan.',"nav('events')"],
       ['📸','Yarış sonrası fotoğraf ve deneyim paylaşımı','Yarışın ardından deneyimini ve fotoğraflarını toplulukla paylaş.',"var d=document.getElementById('discussions-list-"+r.id+"');if(d)d.scrollIntoView({behavior:'smooth',block:'center'});"]
     ];
+    var mine=(window.CU&&Array.isArray(window.CU.pace))?window.CU.pace:[];
+    var evs=[];
+    if(mine.length){
+      var today=new Date().toISOString().slice(0,10);
+      evs=(window.EVENTS||[]).filter(function(v){
+        if(!v.date||v.date<today||(r.date&&v.date>String(r.date).slice(0,10)))return false;
+        var cc=nz(v.city);if(nc&&cc&&!(cc===nc||cc.indexOf(nc)>=0||nc.indexOf(cc)>=0))return false;
+        return (v.pace||[]).some(function(x){return mine.indexOf(x)>=0;});
+      }).sort(function(a,b){return String(a.date).localeCompare(String(b.date));}).slice(0,3);
+      items[2][2]='Pace grubun: '+mine.join(', ')+(evs.length?' · '+evs.length+' uygun etkinlik var.':' · Şu an uygun etkinlik yok, kulüplere göz at.');
+    }
+    var evHtml=evs.length?'<div style="margin-top:14px"><div style="font-size:13px;font-weight:600;margin-bottom:8px">Pace grubuna uygun hazırlık etkinlikleri</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+evs.map(function(v){return '<button class="btn btn-ghost btn-sm" onclick="openEvent(\''+e(v.id)+'\')">📅 '+e(v.title||'Etkinlik')+' · '+e(String(v.date).slice(8,10)+'.'+String(v.date).slice(5,7))+'</button>';}).join('')+'</div></div>':'';
     var chips=clubs.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 2px">'+clubs.map(function(c){return '<button class="btn btn-ghost btn-sm" onclick="openClub(\''+e(c.id)+'\')">🏢 '+e(c.name)+'</button>';}).join('')+'</div>':'';
     var cta=window.CU?'<button class="btn btn-or" onclick="nav(\'clubs\')">Kulüpleri keşfet →</button>':'<button class="btn btn-or" onclick="openAuth(\'register\')">Ücretsiz üye ol</button><button class="btn btn-ghost" onclick="nav(\'clubs\')">Kulüpleri keşfet</button>';
     var d=document.createElement('div');d.className='sec rc-join';d.style.marginTop='28px';
@@ -19350,7 +19362,7 @@ window.helpReply=async function(id){
       +'<p style="font-size:13px;color:var(--muted);margin:0 0 16px">RunClubTürkiye\'de yarış tarihini öğrenmenin ötesine geç, topluluğa katıl.</p>'
       +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">'
       +items.map(function(i){return '<div role="button" tabindex="0" onclick="'+i[3]+'" style="cursor:pointer;background:var(--bg2);border-radius:12px;padding:14px;display:flex;gap:12px;align-items:flex-start"><span style="font-size:22px;line-height:1">'+i[0]+'</span><span><b style="display:block;font-size:14px;margin-bottom:2px">'+e(i[1])+'</b><small style="color:var(--muted);font-size:12px;line-height:1.4">'+e(i[2])+'</small></span></div>';}).join('')
-      +'</div>'+chips
+      +'</div>'+chips+evHtml
       +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">'+cta+'</div></div>';
     return d;
   }

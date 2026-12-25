@@ -2967,7 +2967,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     <input type="hidden" id="edit-event-id"/>
     <div class="form-row"><div class="form-grp"><label>Etkinlik Adı</label><input type="text" id="edit-ev-name"/></div><div class="form-grp"><label>Kategori</label><select id="edit-ev-cat"><option>Maraton</option><option>Trail</option><option>5K/10K</option><option>Ultra</option><option>Sosyal</option></select></div></div>
     <div class="form-row"><div class="form-grp"><label>Tarih</label><input type="date" id="edit-ev-date"/></div><div class="form-grp"><label>Şehir</label><select id="edit-ev-city"><option>İstanbul</option><option>Ankara</option><option>İzmir</option></select></div></div>
-    <div class="form-row"><div class="form-grp"><label>Mesafe (km)</label><input type="text" id="edit-ev-dist"/></div><div class="form-grp"><label>Kapasite</label><input type="number" id="edit-ev-cap"/></div></div>
+    <div class="form-row"><div class="form-grp"><label>Mesafe (km) <span style="font-weight:400;color:var(--muted);text-transform:none">(opsiyonel)</span></label><input type="text" id="edit-ev-dist"/></div><div class="form-grp"><label>Kapasite</label><input type="number" id="edit-ev-cap"/></div></div>
     <div class="form-row"><div class="form-grp"><label>Ücret</label><input type="text" id="edit-ev-fee"/></div><div class="form-grp"><label>Son Kayıt</label><input type="date" id="edit-ev-deadline"/></div></div>
     <div class="form-grp"><label>Pace Grupları</label><div class="pace-selector" id="edit-ev-pace">
       <button class="pace-opt" onclick="this.classList.toggle('on')">4:00–4:30</button><button class="pace-opt" onclick="this.classList.toggle('on')">4:30–5:00</button><button class="pace-opt" onclick="this.classList.toggle('on')">5:00–5:30</button><button class="pace-opt" onclick="this.classList.toggle('on')">5:30–6:00</button><button class="pace-opt" onclick="this.classList.toggle('on')">6:00+</button>
@@ -5170,7 +5170,7 @@ function evtCard(e){
     <div class="ev-info">
       <span class="tag tag-or">${e.cat}</span>
       <h3>${e.emoji||'🏃'} ${e.title}</h3>
-      <div class="ev-meta"><span class="meta">📍 ${e.city}</span><span class="meta">📏 ${window.kmU?kmU(e.dist):e.dist}</span><span class="meta">💳 ${e.fee}</span></div>
+      <div class="ev-meta"><span class="meta">📍 ${e.city}</span>${evDist(e)?`<span class="meta">📏 ${evDist(e)}</span>`:''}<span class="meta">💳 ${e.fee}</span></div>
       ${e.pace?.length?`<div class="pace-chips">${e.pace.map(p=>`<span class="pace-chip">${p}</span>`).join('')}</div>`:''}
       ${avatarHtml}
       <div class="fomo-bar" style="margin-top:6px"><div class="fomo-bar-fill ${barColor}" style="width:${Math.min(pct,100)}%"></div></div>
@@ -5183,6 +5183,8 @@ function evtCard(e){
 }
 function renderEvts(list,cid){const el=document.getElementById(cid);if(el)el.innerHTML=list.map(evtCard).join('')||`<div class='empty-state'><div class='es-icon'>🏃</div><h3>Etkinlik Bulunamadı</h3><p>Bu kriterlere uygun etkinlik yok.<br>Başka bir kategori veya şehir dene.</p></div>`;}
 window.filterEvts=q=>renderEvts(EVENTS.filter(e=>e.title.toLowerCase().includes(q.toLowerCase())||e.city.toLowerCase().includes(q.toLowerCase())),'events-list');
+// Etkinlik mesafesi opsiyonel: boş veya eski "0 km" kayıtlarında '' döner
+window.evDist=e=>{const d=String(e.dist||'').trim();return !d||/^0([.,]0+)?\s*(km)?$/i.test(d)?'':(window.kmU?kmU(d):d);};
 window.filterEvtCat=(cat,btn)=>{document.querySelectorAll('#pg-events .filt').forEach(b=>b.classList.remove('on'));btn.classList.add('on');renderEvts(cat==='tüm'?EVENTS:EVENTS.filter(e=>e.cat===cat),'events-list');};
 window.openEvent=id=>{
   const e=EVENTS.find(x=>x.id===id);if(!e)return;
@@ -5200,7 +5202,7 @@ window.openEvent=id=>{
       <span class="tag tag-or">${e.cat}</span>
       <h2 style="font-size:clamp(18px,4vw,26px);margin:8px 0;color:#fff;line-height:1.2">${e.emoji||'🏃'} ${e.title}</h1>
       ${club?`<div style="color:rgba(255,255,255,0.9);font-size:14px;font-weight:600;margin-bottom:8px">🤝 ${club.name}</div>`:''}
-      <div class="ev-meta" style="margin-bottom:14px"><span class="meta">📅 ${e.date}</span><span class="meta">📍 ${e.city}</span><span class="meta">📏 ${window.kmU?kmU(e.dist):e.dist}</span></div>
+      <div class="ev-meta" style="margin-bottom:14px"><span class="meta">📅 ${e.date}</span><span class="meta">📍 ${e.city}</span>${evDist(e)?`<span class="meta">📏 ${evDist(e)}</span>`:''}</div>
       ${e.desc?`<p style="color:rgba(255,255,255,0.8);font-size:13px;line-height:1.6;margin-top:12px">${e.desc}</p>`:''}
       <div class="fomo-countdown-wrap" id="ev-cd"></div>
     </div>
@@ -6398,7 +6400,7 @@ window.renderClubPublicEvents = async function(clubId) {
           <div class="ev-info">
             <span class="tag tag-or">${e.cat||''}</span>
             <h3 style="font-size:14px">${e.title}</h3>
-            <div class="ev-meta"><span class="meta">📍 ${e.city}</span><span class="meta">📏 ${window.kmU?kmU(e.dist):e.dist}</span></div>
+            <div class="ev-meta"><span class="meta">📍 ${e.city}</span>${evDist(e)?`<span class="meta">📏 ${evDist(e)}</span>`:''}</div>
           </div>
         </div>`;
     }).join('');
@@ -9754,7 +9756,7 @@ async function loadMyEvents(){
         <div class="ev-info">
           <span class="tag ${past?'tag-gr':'tag-or'}">${past?'Geçmiş':(e.cat||'Yaklaşan')}</span>
           <h3>${e.emoji||'🏃'} ${e.title||'Etkinlik'}</h3>
-          <div class="ev-meta">${e.city?`<span class="meta">📍 ${e.city}</span>`:''}${e.dist?`<span class="meta">📏 ${window.kmU?kmU(e.dist):e.dist}</span>`:''}${e.fee?`<span class="meta">💳 ${e.fee}</span>`:''}</div>
+          <div class="ev-meta">${e.city?`<span class="meta">📍 ${e.city}</span>`:''}${evDist(e)?`<span class="meta">📏 ${evDist(e)}</span>`:''}${e.fee?`<span class="meta">💳 ${e.fee}</span>`:''}</div>
         </div>
         ${past?'':`<button class="btn btn-red btn-sm" style="flex-shrink:0;align-self:center" onclick="event.stopPropagation();leaveEvent('${e.id}')">İptal</button>`}
       </div>`;
@@ -9798,7 +9800,7 @@ function renderAdminSection(sec){
     groupadmins:`<h2 style="margin-bottom:18px">🔑 Grup Adminler</h2><table><thead><tr><th>Ad</th><th>E-posta</th><th>Kulüp</th><th>Şehir</th><th>Durum</th></tr></thead><tbody id="groupadmins-tbody"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Yükleniyor...</td></tr></tbody></table>`,
     events:`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px"><h2>📅 Etkinlikler</h2><button class="btn btn-or btn-sm" onclick="openAddEventModal()">+ Etkinlik Ekle</button></div>
       <table><thead><tr><th>Etkinlik</th><th>Tarih</th><th>Mesafe</th><th>Doluluk</th><th>İstatistik</th><th>İşlem</th></tr></thead>
-      <tbody>${EVENTS.map(e=>`<tr><td>${e.emoji||'🏃'} ${e.title}</td><td>${e.date}</td><td>${e.dist}</td><td><div class="prog-bar" style="width:80px"><div class="prog-fill" style="width:${Math.round((e.reg||0)/(e.cap||1)*100)}%"></div></div></td><td><button class="btn btn-ghost btn-sm" onclick="showEventStats('${e.id}')">📊</button></td><td class="action-btns"><button class="btn btn-ghost btn-sm" onclick="evShareCard&&evShareCard('${e.id}')" title="Instagram paylaşım kartı">📲</button><button class="btn btn-ghost btn-sm" onclick="editEvent('${e.id}')">✏️</button><button class="btn btn-red btn-sm" onclick="deleteEvent('${e.id}')">🗑</button></td></tr>`).join('')}</tbody></table>
+      <tbody>${EVENTS.map(e=>`<tr><td>${e.emoji||'🏃'} ${e.title}</td><td>${e.date}</td><td>${evDist(e)||'—'}</td><td><div class="prog-bar" style="width:80px"><div class="prog-fill" style="width:${Math.round((e.reg||0)/(e.cap||1)*100)}%"></div></div></td><td><button class="btn btn-ghost btn-sm" onclick="showEventStats('${e.id}')">📊</button></td><td class="action-btns"><button class="btn btn-ghost btn-sm" onclick="evShareCard&&evShareCard('${e.id}')" title="Instagram paylaşım kartı">📲</button><button class="btn btn-ghost btn-sm" onclick="editEvent('${e.id}')">✏️</button><button class="btn btn-red btn-sm" onclick="deleteEvent('${e.id}')">🗑</button></td></tr>`).join('')}</tbody></table>
       <div id="admin-event-stats" style="margin-top:20px"></div>`,
     approvals:`<h2 style="margin-bottom:18px">✅ Etkinlik Onayları</h2><div id="admin-approvals-list"><div class="spinner" style="margin:20px auto"></div></div>`,
     races:`<h2 style="margin-bottom:18px">🏆 Yarış Takvimi</h2>
@@ -10279,7 +10281,7 @@ window.loadPendingEvents=async()=>{
       const {id:_,...e}=d.data();
       html+=`<tr>
         <td style="width:60px">${e.imgUrl?`<img src="${e.imgUrl}" alt="${e.title||'Etkinlik'}" loading="lazy" style="width:56px;height:40px;object-fit:cover;border-radius:6px"/>`:'<div style="width:56px;height:40px;background:var(--bg3);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">'+(e.emoji||'🏃')+'</div>'}</td>
-        <td><b>${e.title}</b><br><span style="font-size:10px;color:var(--muted)">${e.cat||''} · ${e.dist||''}</span>${e.desc?`<br><span style="font-size:10px;color:var(--muted)">${(e.desc||'').substring(0,60)}${e.desc.length>60?'...':''}</span>`:''}</td>
+        <td><b>${e.title}</b><br><span style="font-size:10px;color:var(--muted)">${[e.cat,evDist(e)].filter(Boolean).join(' · ')}</span>${e.desc?`<br><span style="font-size:10px;color:var(--muted)">${(e.desc||'').substring(0,60)}${e.desc.length>60?'...':''}</span>`:''}</td>
         <td><span style="font-size:11px;font-weight:600">${e.clubName||'—'}</span><br><span style="font-size:10px;color:var(--muted)">${e.groupAdminName||'—'}</span></td>
         <td>${e.date||'—'}</td>
         <td>${e.city||'—'}</td>
@@ -10419,14 +10421,14 @@ window.deleteClub=async(id)=>{
   }catch(e){toast(e.message,'err');}
 };
 window.openAddEventModal=()=>{document.getElementById('edit-event-id').value='';document.getElementById('edit-event-title-label').textContent='Yeni Etkinlik';['edit-ev-name','edit-ev-dist','edit-ev-desc','edit-ev-distances'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.querySelectorAll('#edit-ev-pace .pace-opt').forEach(b=>b.classList.remove('on'));openModal('edit-event-modal');};
-window.editEvent=id=>{const e=EVENTS.find(x=>x.id===id);if(!e)return;document.getElementById('edit-event-id').value=id;document.getElementById('edit-event-title-label').textContent='Etkinlik Düzenle';document.getElementById('edit-ev-name').value=e.title;document.getElementById('edit-ev-date').value=e.date;document.getElementById('edit-ev-dist').value=e.dist;document.getElementById('edit-ev-cap').value=e.cap;document.getElementById('edit-ev-fee').value=e.fee;document.getElementById('edit-ev-deadline').value=e.deadline||'';document.getElementById('edit-ev-desc').value=e.desc||'';const distEl=document.getElementById('edit-ev-distances');if(distEl)distEl.value=(e.distances||[]).join(', ');document.querySelectorAll('#edit-ev-pace .pace-opt').forEach(b=>{b.classList.toggle('on',(e.pace||[]).includes(b.textContent));});openModal('edit-event-modal');};
+window.editEvent=id=>{const e=EVENTS.find(x=>x.id===id);if(!e)return;document.getElementById('edit-event-id').value=id;document.getElementById('edit-event-title-label').textContent='Etkinlik Düzenle';document.getElementById('edit-ev-name').value=e.title;document.getElementById('edit-ev-date').value=e.date;document.getElementById('edit-ev-dist').value=evDist(e)?e.dist:'';document.getElementById('edit-ev-cap').value=e.cap;document.getElementById('edit-ev-fee').value=e.fee;document.getElementById('edit-ev-deadline').value=e.deadline||'';document.getElementById('edit-ev-desc').value=e.desc||'';const distEl=document.getElementById('edit-ev-distances');if(distEl)distEl.value=(e.distances||[]).join(', ');document.querySelectorAll('#edit-ev-pace .pace-opt').forEach(b=>{b.classList.toggle('on',(e.pace||[]).includes(b.textContent));});openModal('edit-event-modal');};
 window.saveEventEdit=async()=>{
   const fb=window._fb;
   const id=document.getElementById('edit-event-id').value;
   const pace=[];document.querySelectorAll('#edit-ev-pace .pace-opt.on').forEach(b=>pace.push(b.textContent));
   const distancesRaw=document.getElementById('edit-ev-distances')?.value||'';
   const distances=distancesRaw.split(',').map(d=>d.trim()).filter(Boolean);
-  const data={title:document.getElementById('edit-ev-name').value,date:document.getElementById('edit-ev-date').value,dist:document.getElementById('edit-ev-dist').value||'0 km',cat:document.getElementById('edit-ev-cat').value,city:document.getElementById('edit-ev-city').value,cap:parseInt(document.getElementById('edit-ev-cap').value)||100,fee:document.getElementById('edit-ev-fee').value,deadline:document.getElementById('edit-ev-deadline').value,desc:document.getElementById('edit-ev-desc').value,pace,distances,qr:document.getElementById('edit-ev-qr').checked,emoji:'🏃',status:'approved',slug:document.getElementById('edit-ev-name').value.toLowerCase().replace(/[ğüşıöç]/g,c=>({ğ:'g',ü:'u',ş:'s',ı:'i',ö:'o',ç:'c'})[c]||c).replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'')};
+  const data={title:document.getElementById('edit-ev-name').value,date:document.getElementById('edit-ev-date').value,dist:document.getElementById('edit-ev-dist').value.trim(),cat:document.getElementById('edit-ev-cat').value,city:document.getElementById('edit-ev-city').value,cap:parseInt(document.getElementById('edit-ev-cap').value)||100,fee:document.getElementById('edit-ev-fee').value,deadline:document.getElementById('edit-ev-deadline').value,desc:document.getElementById('edit-ev-desc').value,pace,distances,qr:document.getElementById('edit-ev-qr').checked,emoji:'🏃',status:'approved',slug:document.getElementById('edit-ev-name').value.toLowerCase().replace(/[ğüşıöç]/g,c=>({ğ:'g',ü:'u',ş:'s',ı:'i',ö:'o',ç:'c'})[c]||c).replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'')};
   try{
     if(id){
       await fb.setDoc(fb.doc(fb.db,'events',id),{...data,updatedAt:fb.serverTimestamp()},{merge:true});
@@ -10545,7 +10547,7 @@ function renderGroupSection(sec){
           <div class="form-grp"><label>Şehir</label><input id="ge-city" placeholder="Şehir"/></div>
         </div>
         <div class="form-row">
-          <div class="form-grp"><label>Mesafe</label><input id="ge-dist" placeholder="42.2 km"/></div>
+          <div class="form-grp"><label>Mesafe <span style="font-weight:400;color:var(--muted);text-transform:none">(opsiyonel)</span></label><input id="ge-dist" placeholder="42.2 km"/></div>
           <div class="form-grp"><label>Kapasite</label><input id="ge-cap" type="number" placeholder="100"/></div>
         </div>
         <div class="form-row">
@@ -11549,7 +11551,7 @@ async function loadOverviewRecent(){
         </div>
         <div style="flex:1">
           <div style="font-size:13px;font-weight:500">${e.title}</div>
-          <div style="font-size:11px;color:var(--muted)">📍 ${e.city} · ${e.dist}</div>
+          <div style="font-size:11px;color:var(--muted)">📍 ${[e.city,evDist(e)].filter(Boolean).join(' · ')}</div>
         </div>
         <span class="pill ${isPast?'pill-gr':'pill-or'}">${isPast?'Tamamlandı':'Yaklaşan'}</span>
       </div>`;
@@ -11583,7 +11585,7 @@ async function loadKmEvents(){
           </div>
           <div style="flex:1">
             <div style="font-size:13px;font-weight:600">${e.title}</div>
-            <div style="font-size:11px;color:var(--muted)">📏 ${window.kmU?kmU(e.dist):(e.dist||'—')} · 📍 ${e.city}</div>
+            <div style="font-size:11px;color:var(--muted)">${evDist(e)?`📏 ${evDist(e)} · `:''}📍 ${e.city}</div>
           </div>
           ${isPast?`<div style="text-align:right">
             <div style="font-size:10px;color:var(--muted);margin-bottom:4px">KM:</div>

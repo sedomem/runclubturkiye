@@ -1986,6 +1986,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     <button class="filt" onclick="filterEvtCat('Trail',this)">Trail</button>
     <button class="filt" onclick="filterEvtCat('5K/10K',this)">5K/10K</button>
     <button class="filt" onclick="filterEvtCat('Ultra',this)">Ultra</button>
+    <button class="filt" onclick="filterEvtCat('Sosyal',this)">Sosyal</button>
   </div>
   <div class="grid g2" id="events-list"></div>
 </div></div>
@@ -2964,7 +2965,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <div class="modal modal-lg"><button class="close-x" onclick="closeModal('edit-event-modal')">×</button>
     <h2 style="margin-bottom:14px" id="edit-event-title-label">Etkinlik</h2>
     <input type="hidden" id="edit-event-id"/>
-    <div class="form-row"><div class="form-grp"><label>Etkinlik Adı</label><input type="text" id="edit-ev-name"/></div><div class="form-grp"><label>Kategori</label><select id="edit-ev-cat"><option>Maraton</option><option>Trail</option><option>5K/10K</option><option>Ultra</option></select></div></div>
+    <div class="form-row"><div class="form-grp"><label>Etkinlik Adı</label><input type="text" id="edit-ev-name"/></div><div class="form-grp"><label>Kategori</label><select id="edit-ev-cat"><option>Maraton</option><option>Trail</option><option>5K/10K</option><option>Ultra</option><option>Sosyal</option></select></div></div>
     <div class="form-row"><div class="form-grp"><label>Tarih</label><input type="date" id="edit-ev-date"/></div><div class="form-grp"><label>Şehir</label><select id="edit-ev-city"><option>İstanbul</option><option>Ankara</option><option>İzmir</option></select></div></div>
     <div class="form-row"><div class="form-grp"><label>Mesafe (km)</label><input type="text" id="edit-ev-dist"/></div><div class="form-grp"><label>Kapasite</label><input type="number" id="edit-ev-cap"/></div></div>
     <div class="form-row"><div class="form-grp"><label>Ücret</label><input type="text" id="edit-ev-fee"/></div><div class="form-grp"><label>Son Kayıt</label><input type="date" id="edit-ev-deadline"/></div></div>
@@ -10537,7 +10538,7 @@ function renderGroupSection(sec){
         <h3 style="margin-bottom:14px;font-size:14px">Yeni Etkinlik</h3>
         <div class="form-row">
           <div class="form-grp"><label>Etkinlik Adı</label><input id="ge-title" placeholder="Etkinlik adı"/></div>
-          <div class="form-grp"><label>Kategori</label><select id="ge-cat"><option>Maraton</option><option>Trail</option><option>5K/10K</option><option>Ultra</option></select></div>
+          <div class="form-grp"><label>Kategori</label><select id="ge-cat"><option>Maraton</option><option>Trail</option><option>5K/10K</option><option>Ultra</option><option>Sosyal</option></select></div>
         </div>
         <div class="form-row">
           <div class="form-grp"><label>Tarih</label><input id="ge-date" type="date"/></div>
